@@ -79,7 +79,7 @@ interface DocenteState {
 
   // Student CRUD & Import
   importStudents: (groupId: string, studentsToImport: { name: string; matricula: string }[]) => Promise<Student[]>;
-  updateStudentOverride: (studentId: string, manualFinalGrade: number | null, manualStatus: "Aprobado" | "Reprobado" | "SD" | null) => Promise<void>;
+  updateStudentOverride: (studentId: string, manualFinalGrade: number | null, manualStatus: "Aprobado" | "Reprobado" | "Sin Derecho" | "SD" | null) => Promise<void>;
   deleteStudent: (studentId: string) => Promise<void>;
   deleteAllStudents: (groupId: string) => Promise<void>;
 

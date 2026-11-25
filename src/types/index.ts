@@ -27,7 +27,7 @@ export interface Student {
   active: boolean;
   createdAt: string;
   manualFinalGrade?: number | null;
-  manualStatus?: "Aprobado" | "Reprobado" | "SD" | null;
+  manualStatus?: "Aprobado" | "Reprobado" | "Sin Derecho" | "SD" | null;
 }
 
 export interface Team {

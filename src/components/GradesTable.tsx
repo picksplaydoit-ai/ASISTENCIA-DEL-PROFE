@@ -20,7 +20,7 @@ export function calculateStudentGrades(
   categories: Category[],
   grades: Grade[],
   attendances: any[] = [],
-  requiredAttendancePct: number = 0,
+  requiredAttendancePct: number = 80,
   activities: Activity[] = []
 ) {
   const validActivityMap = new Map<string, Activity>(activities.map((a) => [a.id, a]));
@@ -102,6 +102,10 @@ export function calculateStudentGrades(
   let absentClasses = 0;
   const absentDates: string[] = [];
 
+  const threshold = typeof requiredAttendancePct === "number" && !isNaN(requiredAttendancePct)
+    ? requiredAttendancePct
+    : 80;
+
   if (totalClasses > 0) {
     uniqueAttendances.forEach((a) => {
       const status = a.records && a.records[student.id];
@@ -119,9 +123,11 @@ export function calculateStudentGrades(
 
     attendancePct = Number(((presentClasses / totalClasses) * 100).toFixed(1));
 
-    // Apply "Sin Derecho" condition if a minimum attendance percentage was configured (> 0)
-    if (requiredAttendancePct > 0) {
-      hasDerecho = attendancePct >= requiredAttendancePct;
+    // Apply "Sin Derecho" condition if minimum attendance threshold is set
+    if (threshold > 0) {
+      hasDerecho = attendancePct >= threshold;
+    } else {
+      hasDerecho = true;
     }
   }
 
@@ -129,11 +135,14 @@ export function calculateStudentGrades(
   let effectiveGrade = student.manualFinalGrade !== undefined && student.manualFinalGrade !== null ? student.manualFinalGrade : roundedGrade;
   
   let isPassed = effectiveGrade >= 60;
-  let statusText = !hasDerecho ? "SD" : (isPassed ? "Aprobado" : "Reprobado");
+  let statusText = !hasDerecho ? "Sin Derecho" : (isPassed ? "Aprobado" : "Reprobado");
   
   if (student.manualStatus) {
     statusText = student.manualStatus;
     isPassed = statusText === "Aprobado";
+    if (statusText === "Sin Derecho" || statusText === "SD") {
+      hasDerecho = false;
+    }
   }
 
   return {
@@ -208,12 +217,12 @@ export default function GradesTable({ groupId }: GradesTableProps) {
   const totalPercentage = React.useMemo(() => categories.reduce((sum, cat) => sum + cat.percentage, 0), [categories]);
 
   // Group metrics
-  const groupResults = React.useMemo(() => students.map(s => calculateStudentGrades(s, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage || 0, activities)), [students, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
+  const groupResults = React.useMemo(() => students.map(s => calculateStudentGrades(s, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage ?? 80, activities)), [students, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
   
   const totalStudents = students.length;
   const approvedCount = React.useMemo(() => groupResults.filter(r => r.statusText === "Aprobado").length, [groupResults]);
   const failedCount = React.useMemo(() => groupResults.filter(r => r.statusText === "Reprobado").length, [groupResults]);
-  const sdCount = React.useMemo(() => groupResults.filter(r => r.statusText === "SD").length, [groupResults]);
+  const sdCount = React.useMemo(() => groupResults.filter(r => r.statusText === "Sin Derecho" || r.statusText === "SD").length, [groupResults]);
   
   const avgFinalGrade = totalStudents > 0 
     ? (groupResults.reduce((acc, r) => acc + r.finalGrade, 0) / totalStudents).toFixed(1)
@@ -324,10 +333,10 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               <div className="text-3xl font-black text-rose-900">{failedCount} <span className="text-sm font-medium text-rose-600/70">/ {totalStudents}</span></div>
               <div className="text-[10px] font-semibold text-rose-500 mt-1">{totalStudents > 0 ? Math.round((failedCount / totalStudents) * 100) : 0}% del grupo</div>
             </div>
-            <div className="bg-amber-50 border border-amber-100 rounded-xl p-4">
-              <div className="text-amber-600 text-xs font-bold uppercase tracking-wider mb-1">Sin Derecho (SD)</div>
-              <div className="text-3xl font-black text-amber-900">{sdCount} <span className="text-sm font-medium text-amber-600/70">/ {totalStudents}</span></div>
-              <div className="text-[10px] font-semibold text-amber-500 mt-1">{totalStudents > 0 ? Math.round((sdCount / totalStudents) * 100) : 0}% del grupo</div>
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4">
+              <div className="text-rose-700 text-xs font-bold uppercase tracking-wider mb-1">Sin Derecho (SD)</div>
+              <div className="text-3xl font-black text-rose-900">{sdCount} <span className="text-sm font-medium text-rose-600/70">/ {totalStudents}</span></div>
+              <div className="text-[10px] font-semibold text-rose-600 mt-1">{totalStudents > 0 ? Math.round((sdCount / totalStudents) * 100) : 0}% del grupo</div>
             </div>
           </div>
         </div>
@@ -366,7 +375,7 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {students.map((student, studentIdx) => {
-                  const results = groupResults[studentIdx] || calculateStudentGrades(student, categories, grades, attendances, group?.requiredAttendancePercentage || 0, activities);
+                  const results = groupResults[studentIdx] || calculateStudentGrades(student, categories, grades, attendances, group?.requiredAttendancePercentage ?? 80, activities);
                   return (
                     <tr key={student.id} className="hover:bg-slate-50/50 transition">
                       <td className="px-4 py-3 font-mono font-medium text-slate-500">{student.matricula}</td>
@@ -391,16 +400,27 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                         );
                       })}
                       <td className="px-4 py-3 text-center">
-                        <span className={`font-bold ${results.hasDerecho ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        <span className={`inline-block px-2 py-0.5 rounded font-bold ${
+                          allGroupDates.length === 0
+                            ? 'text-slate-400 font-normal'
+                            : results.hasDerecho
+                            ? 'text-emerald-700 bg-emerald-50'
+                            : 'text-rose-700 bg-rose-100 font-extrabold ring-1 ring-rose-300'
+                        }`}>
                           {allGroupDates.length === 0 ? "—" : `${results.attendancePct.toFixed(1)}%`}
                         </span>
                         {allGroupDates.length > 0 && (
                           <div className="flex flex-col text-[10px] font-medium mt-0.5">
                             <span className="text-slate-500">{results.presentClasses}/{results.totalClasses} asist.</span>
-                            <span className={results.absentClasses > 0 ? "text-rose-500 font-semibold" : "text-slate-400"}>
+                            <span className={results.absentClasses > 0 ? "text-rose-600 font-bold" : "text-slate-400"}>
                               {results.absentClasses} {results.absentClasses === 1 ? "falta" : "faltas"}
                               {results.justifiedClasses > 0 && ` (${results.justifiedClasses} just.)`}
                             </span>
+                            {!results.hasDerecho && (
+                              <span className="text-rose-600 font-bold text-[9px] mt-0.5">
+                                (Mín. {group?.requiredAttendancePercentage ?? 80}%)
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>
@@ -448,12 +468,12 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                             const val = e.target.value === "" ? null : e.target.value as any;
                             await updateStudentOverride(student.id, student.manualFinalGrade, val);
                           }}
-                          className={`inline-flex items-center pl-2 pr-6 py-1 rounded-full text-xs font-bold shadow-sm appearance-none outline-none cursor-pointer text-center bg-no-repeat w-full max-w-[110px] ${
+                          className={`inline-flex items-center pl-2.5 pr-6 py-1 rounded-full text-xs font-bold shadow-sm appearance-none outline-none cursor-pointer text-center bg-no-repeat w-full max-w-[125px] ${
                             results.statusText === "Aprobado"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                              : results.statusText === "SD" 
-                              ? "bg-orange-50 text-orange-700 border border-orange-100"
-                              : "bg-rose-50 text-rose-700 border border-rose-100"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : (results.statusText === "Sin Derecho" || results.statusText === "SD")
+                              ? "bg-rose-100 text-rose-800 border border-rose-300 font-extrabold"
+                              : "bg-rose-50 text-rose-700 border border-rose-200"
                           }`}
                           style={{ backgroundPosition: "right 0.5rem center", backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e\")", backgroundSize: "1em" }}
                         >
@@ -461,7 +481,8 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                           {student.manualStatus && <option value="">Volver a Auto</option>}
                           <option value="Aprobado">Aprobado</option>
                           <option value="Reprobado">Reprobado</option>
-                          <option value="SD">SD</option>
+                          <option value="Sin Derecho">Sin Derecho</option>
+                          <option value="SD">SD (Sin Derecho)</option>
                         </select>
                       </td>
                     </tr>
@@ -559,7 +580,13 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                         {totalDays === 0 ? (
                           <span className="text-slate-400 font-normal">—</span>
                         ) : (
-                          <span className={Number(pct) >= (group?.requiredAttendancePercentage || 0) ? 'text-emerald-600' : 'text-rose-600'}>{pct}%</span>
+                          <span className={`inline-block px-2 py-0.5 rounded font-bold ${
+                            Number(pct) >= (group?.requiredAttendancePercentage ?? 80)
+                              ? 'text-emerald-700 bg-emerald-50'
+                              : 'text-rose-700 bg-rose-100 font-extrabold ring-1 ring-rose-300'
+                          }`}>
+                            {pct}%
+                          </span>
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-center font-bold text-emerald-600 bg-slate-50 border-x border-slate-100">

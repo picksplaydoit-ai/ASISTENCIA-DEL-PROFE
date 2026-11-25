@@ -36,7 +36,7 @@ export function exportGroupReportToExcel(params: {
       categories,
       grades,
       uniqueGroupAttendances,
-      group?.requiredAttendancePercentage || 0,
+      group?.requiredAttendancePercentage ?? 80,
       activities
     )
   );
@@ -128,7 +128,7 @@ export function exportGroupReportToExcel(params: {
     });
 
     let situacion = "Asistencia Regular";
-    if (res.statusText === "SD" || !res.hasDerecho) {
+    if (res.statusText === "Sin Derecho" || res.statusText === "SD" || !res.hasDerecho) {
       situacion = "SIN DERECHO (SD por Faltas)";
     } else if (res.absentClasses >= 3) {
       situacion = "Alerta: Alto número de Faltas";

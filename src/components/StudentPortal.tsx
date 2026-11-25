@@ -161,7 +161,7 @@ export default function StudentPortal() {
   }
 
   // If logged in, show student grades report
-  const results = calculateStudentGrades(activeStudent, activeStudentCategories, activeStudentGrades, activeStudentAttendances, activeStudentGroup?.requiredAttendancePercentage || 0, activeStudentActivities);
+  const results = calculateStudentGrades(activeStudent, activeStudentCategories, activeStudentGrades, activeStudentAttendances, activeStudentGroup?.requiredAttendancePercentage ?? 80, activeStudentActivities);
   const totalPercentage = activeStudentCategories.reduce((sum, c) => sum + c.percentage, 0);
 
   return (
@@ -248,36 +248,46 @@ export default function StudentPortal() {
 
             {/* Status Card */}
             <div className={`border rounded-2xl p-6 shadow-sm flex flex-col justify-between h-44 ${
-              results.statusText === "Aprobado" ? "bg-emerald-50/50 border-emerald-100" : 
-              results.statusText === "SD" ? "bg-orange-50/50 border-orange-100" : "bg-rose-50/50 border-rose-100"
+              results.statusText === "Aprobado" 
+                ? "bg-emerald-50/50 border-emerald-100" 
+                : (results.statusText === "Sin Derecho" || results.statusText === "SD")
+                ? "bg-rose-50/80 border-rose-200" 
+                : "bg-rose-50/50 border-rose-100"
             }`}>
               <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estatus Académico</div>
               <div className="my-2 flex items-center gap-3">
                 {results.statusText === "Aprobado" && <CheckCircle2 className="w-10 h-10 text-emerald-600" />}
                 {results.statusText === "Reprobado" && <XCircle className="w-10 h-10 text-rose-600" />}
-                {results.statusText === "SD" && <XCircle className="w-10 h-10 text-orange-600" />}
+                {(results.statusText === "Sin Derecho" || results.statusText === "SD") && <XCircle className="w-10 h-10 text-rose-600" />}
                 <div>
-                  <div className={`text-xl font-bold ${
-                    results.statusText === "Aprobado" ? "text-emerald-800" : 
-                    results.statusText === "SD" ? "text-orange-800" : "text-rose-800"
+                  <div className={`text-xl font-black ${
+                    results.statusText === "Aprobado" 
+                      ? "text-emerald-800" 
+                      : (results.statusText === "Sin Derecho" || results.statusText === "SD")
+                      ? "text-rose-800" 
+                      : "text-rose-800"
                   }`}>{results.statusText}</div>
                 </div>
               </div>
               <div className="text-[11px] font-semibold text-slate-600">
-                {results.isOverridden ? "Este estatus fue asignado manualmente por el profesor." : "Calculado automáticamente."}
+                {results.isOverridden 
+                  ? "Este estatus fue asignado manualmente por el profesor." 
+                  : (results.statusText === "Sin Derecho" || results.statusText === "SD")
+                  ? "Sin derecho por tener asistencia menor al mínimo requerido."
+                  : "Calculado automáticamente."}
               </div>
             </div>
 
             {/* Attendance Card */}
             <div className={`border rounded-2xl p-6 shadow-sm flex flex-col justify-between h-44 ${
               results.totalClasses === 0 ? "bg-slate-50 border-slate-100" :
-              results.hasDerecho ? "bg-blue-50/50 border-blue-100" : "bg-rose-50/50 border-rose-100"
+              results.hasDerecho ? "bg-emerald-50/40 border-emerald-100" : "bg-rose-50/80 border-rose-200"
             }`}>
               <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Asistencias</div>
               <div className="my-2 flex items-baseline gap-2">
                 <span className={`text-5xl font-black tracking-tight ${
                   results.totalClasses === 0 ? "text-slate-400" :
-                  results.hasDerecho ? "text-blue-800" : "text-rose-800"
+                  results.hasDerecho ? "text-emerald-700" : "text-rose-600"
                 }`}>
                   {results.totalClasses === 0 ? "—" : `${results.attendancePct.toFixed(1)}%`}
                 </span>
@@ -285,10 +295,15 @@ export default function StudentPortal() {
                   <span className="text-xs text-slate-500 font-medium">({results.presentClasses}/{results.totalClasses})</span>
                 )}
               </div>
-              <div className="text-xs text-slate-500">
+              <div className={`text-xs ${!results.hasDerecho && results.totalClasses > 0 ? "text-rose-600 font-bold" : "text-slate-500"}`}>
                 {results.totalClasses === 0
                   ? "Sin sesiones registradas aún"
-                  : <>Mínimo requerido: <span className="font-bold">{activeStudentGroup?.requiredAttendancePercentage || 80}%</span></>}
+                  : (
+                    <>
+                      Mínimo requerido: <span className="font-bold">{activeStudentGroup?.requiredAttendancePercentage ?? 80}%</span>
+                      {!results.hasDerecho && <span className="block mt-0.5 text-[11px] text-rose-600 font-bold">⚠️ Menor al porcentaje mínimo requerido</span>}
+                    </>
+                  )}
               </div>
             </div>
           </div>
