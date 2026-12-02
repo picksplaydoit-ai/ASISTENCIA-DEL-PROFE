@@ -8,7 +8,6 @@ import { useDocenteStore } from "../store/docenteStore";
 import { Student } from "../types";
 import { Upload, Clipboard, Download, CheckCircle, AlertCircle, RefreshCw, FileSpreadsheet } from "lucide-react";
 import Papa from "papaparse";
-import * as XLSX from "xlsx";
 
 interface StudentImporterProps {
   groupId: string;
@@ -150,6 +149,7 @@ export default function StudentImporter({ groupId, onImportComplete }: StudentIm
     // Check if it's an Excel spreadsheet (.xlsx, .xls)
     if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
       try {
+        const XLSX = await import("xlsx");
         const buffer = await file.arrayBuffer();
         const workbook = XLSX.read(buffer, { type: "array" });
         const firstSheetName = workbook.SheetNames[0];
@@ -213,8 +213,9 @@ export default function StudentImporter({ groupId, onImportComplete }: StudentIm
   };
 
     // Export directly as true Excel workbook (.xlsx)
-    const exportAccessCodesExcel = () => {
+    const exportAccessCodesExcel = async () => {
       if (importedStudents.length === 0) return;
+      const XLSX = await import("xlsx");
 
       const wb = XLSX.utils.book_new();
       const sheetData = importedStudents.map((s) => ({

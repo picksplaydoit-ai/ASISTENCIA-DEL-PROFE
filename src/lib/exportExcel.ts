@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as XLSX from "xlsx";
 import { Group, Student, Category, Grade, Activity, Attendance } from "../types";
 import { calculateStudentGrades } from "../components/GradesTable";
 
-export function exportGroupReportToExcel(params: {
+export async function exportGroupReportToExcel(params: {
   group?: Group;
   students: Student[];
   categories: Category[];
@@ -15,6 +14,7 @@ export function exportGroupReportToExcel(params: {
   attendances: Attendance[];
   activities: Activity[];
 }) {
+  const XLSX = await import("xlsx");
   const { group, students, categories, grades, attendances, activities } = params;
 
   // Deduplicate and sort attendances by date ascending

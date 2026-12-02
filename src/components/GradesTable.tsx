@@ -4,10 +4,9 @@
  */
 
 import React, { useState } from "react";
-import * as XLSX from "xlsx";
 import { useDocenteStore } from "../store/docenteStore";
 import { Student, Category, Grade, Activity, Attendance } from "../types";
-import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus, Filter } from "lucide-react";
+import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus, Filter, Search, RotateCcw } from "lucide-react";
 import { exportGroupReportToExcel } from "../lib/exportExcel";
 
 interface GradesTableProps {
@@ -236,6 +235,15 @@ export default function GradesTable({ groupId }: GradesTableProps) {
   const [attendanceMonth, setAttendanceMonth] = useState<string>("all");
   const [activitiesCategory, setActivitiesCategory] = useState<string>(categories[0]?.id || "");
   const [statusFilters, setStatusFilters] = useState<Array<"Aprobado" | "Reprobado" | "SD">>([]);
+  const [matrixSearch, setMatrixSearch] = useState<string>("");
+
+  React.useEffect(() => {
+    if (categories.length > 0 && !categories.some((c) => c.id === activitiesCategory)) {
+      setActivitiesCategory(categories[0].id);
+    } else if (categories.length === 0 && activitiesCategory !== "") {
+      setActivitiesCategory("");
+    }
+  }, [categories, activitiesCategory]);
 
   const toggleStatusFilter = (status: "Aprobado" | "Reprobado" | "SD") => {
     setStatusFilters((prev) => {
@@ -285,9 +293,17 @@ export default function GradesTable({ groupId }: GradesTableProps) {
       student,
       results: groupResults[idx] || calculateStudentGrades(student, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage ?? 80, activities),
     }));
-    if (statusFilters.length === 0) return paired;
-    return paired.filter(({ results }) => statusFilters.includes(getNormalizedStatusKey(results.statusText)));
-  }, [students, groupResults, statusFilters, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
+    const queryText = matrixSearch.trim().toLowerCase();
+    return paired.filter(({ student, results }) => {
+      const matchesStatus =
+        statusFilters.length === 0 || statusFilters.includes(getNormalizedStatusKey(results.statusText));
+      const matchesSearch =
+        !queryText ||
+        student.name.toLowerCase().includes(queryText) ||
+        student.matricula.toLowerCase().includes(queryText);
+      return matchesStatus && matchesSearch;
+    });
+  }, [students, groupResults, statusFilters, matrixSearch, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
   
   const totalStudents = students.length;
   const approvedCount = React.useMemo(() => groupResults.filter(r => r.statusText === "Aprobado").length, [groupResults]);
@@ -448,80 +464,106 @@ export default function GradesTable({ groupId }: GradesTableProps) {
             </div>
           )}
 
-          {/* Status Multi-Filter Bar (1 or up to 2 categories) */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-xl p-3 mb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 mr-1">
-                <Filter className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Filtrar estatus</span>
-                <span className="text-[10px] font-normal text-slate-400">(1 o 2):</span>
-              </div>
+          {/* Status Multi-Filter Bar (1 or up to 2 categories) + Search */}
+          <div className="flex flex-col gap-3 bg-slate-50 border border-slate-100 rounded-xl p-3 mb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 mr-1">
+                  <Filter className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>Filtrar estatus</span>
+                  <span className="text-[10px] font-normal text-slate-400">(1 o 2):</span>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setStatusFilters([])}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border ${
-                  statusFilters.length === 0
-                    ? "bg-slate-800 text-white border-slate-800 shadow-sm"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                Todos ({totalStudents})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter("Aprobado")}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
-                  statusFilters.includes("Aprobado")
-                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                    : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                }`}
-              >
-                {statusFilters.includes("Aprobado") && <Check className="w-3 h-3" />}
-                <span>Aprobados ({approvedCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter("Reprobado")}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
-                  statusFilters.includes("Reprobado")
-                    ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                    : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
-                }`}
-              >
-                {statusFilters.includes("Reprobado") && <Check className="w-3 h-3" />}
-                <span>Reprobados ({failedCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter("SD")}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
-                  statusFilters.includes("SD")
-                    ? "bg-red-700 text-white border-red-700 shadow-sm"
-                    : "bg-white text-red-700 border-red-200 hover:bg-red-50"
-                }`}
-              >
-                {statusFilters.includes("SD") && <Check className="w-3 h-3" />}
-                <span>Sin Derecho / SD ({sdCount})</span>
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-slate-500">
-              <span>
-                Mostrando <strong className="text-slate-800">{filteredStudentRows.length}</strong> de{" "}
-                <strong className="text-slate-800">{totalStudents}</strong>
-              </span>
-              {statusFilters.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setStatusFilters([])}
-                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-0.5"
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition border ${
+                    statusFilters.length === 0
+                      ? "bg-slate-800 text-white border-slate-800 shadow-sm"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
                 >
-                  <X className="w-3 h-3" />
-                  Limpiar
+                  Todos ({totalStudents})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("Aprobado")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                    statusFilters.includes("Aprobado")
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                      : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                  }`}
+                >
+                  {statusFilters.includes("Aprobado") && <Check className="w-3 h-3" />}
+                  <span>Aprobados ({approvedCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("Reprobado")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                    statusFilters.includes("Reprobado")
+                      ? "bg-rose-600 text-white border-rose-600 shadow-sm"
+                      : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
+                  }`}
+                >
+                  {statusFilters.includes("Reprobado") && <Check className="w-3 h-3" />}
+                  <span>Reprobados ({failedCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("SD")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                    statusFilters.includes("SD")
+                      ? "bg-red-700 text-white border-red-700 shadow-sm"
+                      : "bg-white text-red-700 border-red-200 hover:bg-red-50"
+                  }`}
+                >
+                  {statusFilters.includes("SD") && <Check className="w-3 h-3" />}
+                  <span>Sin Derecho / SD ({sdCount})</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-slate-500">
+                <span>
+                  Mostrando <strong className="text-slate-800">{filteredStudentRows.length}</strong> de{" "}
+                  <strong className="text-slate-800">{totalStudents}</strong>
+                </span>
+                {(statusFilters.length > 0 || matrixSearch.trim() !== "") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilters([]);
+                      setMatrixSearch("");
+                    }}
+                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={matrixSearch}
+                onChange={(e) => setMatrixSearch(e.target.value)}
+                placeholder="Buscar alumno por nombre o matrícula..."
+                className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+              {matrixSearch && (
+                <button
+                  type="button"
+                  onClick={() => setMatrixSearch("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  title="Limpiar búsqueda"
+                >
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -664,7 +706,24 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                               )}
                             </div>
                             {student.manualFinalGrade !== undefined && student.manualFinalGrade !== null && (
-                              <span className="text-[9px] text-indigo-500 leading-none font-semibold mt-0.5">Manual</span>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                <span className="text-[9px] text-indigo-500 leading-none font-semibold">Manual</span>
+                                <button
+                                  type="button"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    try {
+                                      await updateStudentOverride(student.id, null, student.manualStatus ?? null);
+                                    } catch (err) {
+                                      console.error("Error restaurando promedio automático:", err);
+                                    }
+                                  }}
+                                  className="text-slate-400 hover:text-rose-600 transition"
+                                  title="Restaurar promedio automático"
+                                >
+                                  <RotateCcw className="w-2.5 h-2.5" />
+                                </button>
+                              </div>
                             )}
                           </div>
                         )}

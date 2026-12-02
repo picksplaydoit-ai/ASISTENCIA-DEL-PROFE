@@ -137,17 +137,34 @@ export function generateUUID(): string {
   return "std_" + Math.random().toString(36).substr(2, 9) + "_" + Date.now().toString(36);
 }
 
+// Helper to split arrays into Firestore-safe chunks (max 30 for `in` queries, max 450 for batches)
+const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    chunks.push(arr.slice(i, i + size));
+  }
+  return chunks;
+};
+
+// Safe batch deletion helper (Firestore writeBatch limit is 500 operations)
+const deleteDocsInBatches = async (refs: ReturnType<typeof doc>[]) => {
+  if (!db || refs.length === 0) return;
+  const chunks = chunkArray(refs, 450);
+  for (const chunk of chunks) {
+    const batch = writeBatch(db);
+    chunk.forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+};
+
 // Active Firestore listener unsubscribe references
 let authUnsubscribe: (() => void) | null = null;
 let groupsUnsubscribe: (() => void) | null = null;
-let studentsUnsubscribe: (() => void) | null = null;
-let categoriesUnsubscribe: (() => void) | null = null;
-let gradesUnsubscribe: (() => void) | null = null;
-let activitiesUnsubscribe: (() => void) | null = null;
-let attendancesUnsubscribe: (() => void) | null = null;
-let teamsUnsubscribe: (() => void) | null = null;
+let subDataUnsubscribers: (() => void)[] = [];
+let gradesUnsubscribers: (() => void)[] = [];
 let studentPortalUnsubscribers: (() => void)[] = [];
 let lastSubscribedGroupIds: string[] = [];
+let lastSubscribedStudentIds: string[] = [];
 let activeSubscribedTeacherId: string | null = null;
 let activeSubscribedStudentId: string | null = null;
 
@@ -158,35 +175,25 @@ const arraysAreEqual = (a: string[], b: string[]): boolean => {
   return sortedA.every((val, index) => val === sortedB[index]);
 };
 
+const clearGradesSubscriptions = () => {
+  gradesUnsubscribers.forEach((unsub) => unsub());
+  gradesUnsubscribers = [];
+  lastSubscribedStudentIds = [];
+};
+
+const clearSubDataSubscriptions = () => {
+  subDataUnsubscribers.forEach((unsub) => unsub());
+  subDataUnsubscribers = [];
+  clearGradesSubscriptions();
+  lastSubscribedGroupIds = [];
+};
+
 const clearTeacherSubscriptions = () => {
   if (groupsUnsubscribe) {
     groupsUnsubscribe();
     groupsUnsubscribe = null;
   }
-  if (studentsUnsubscribe) {
-    studentsUnsubscribe();
-    studentsUnsubscribe = null;
-  }
-  if (categoriesUnsubscribe) {
-    categoriesUnsubscribe();
-    categoriesUnsubscribe = null;
-  }
-  if (gradesUnsubscribe) {
-    gradesUnsubscribe();
-    gradesUnsubscribe = null;
-  }
-  if (activitiesUnsubscribe) {
-    activitiesUnsubscribe();
-    activitiesUnsubscribe = null;
-  }
-  if (attendancesUnsubscribe) {
-    attendancesUnsubscribe();
-    attendancesUnsubscribe = null;
-  }
-  if (teamsUnsubscribe) {
-    teamsUnsubscribe();
-    teamsUnsubscribe = null;
-  }
+  clearSubDataSubscriptions();
   activeSubscribedTeacherId = null;
 };
 
@@ -194,6 +201,44 @@ const clearStudentPortalSubscriptions = () => {
   studentPortalUnsubscribers.forEach((unsub) => unsub());
   studentPortalUnsubscribers = [];
   activeSubscribedStudentId = null;
+};
+
+// Helper to subscribe to a Firestore collection using chunked `in` queries (max 30 IDs per query)
+const subscribeChunkedCollection = <T extends { id: string }>(
+  collectionName: string,
+  fieldName: string,
+  ids: string[],
+  onData: (items: T[]) => void,
+  targetUnsubArray: (() => void)[]
+) => {
+  if (!db) return;
+  if (ids.length === 0) {
+    onData([]);
+    return;
+  }
+  const chunks = chunkArray(ids, 30);
+  const chunkResults = new Map<number, T[]>();
+
+  chunks.forEach((chunk, chunkIndex) => {
+    const q = query(collection(db!, collectionName), where(fieldName, "in", chunk));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const items: T[] = [];
+        snapshot.forEach((d) => {
+          items.push({ id: d.id, ...d.data() } as T);
+        });
+        chunkResults.set(chunkIndex, items);
+        const merged: T[] = [];
+        chunkResults.forEach((list) => merged.push(...list));
+        onData(merged);
+      },
+      (error) => {
+        console.error(`Error subscribing to ${collectionName}:`, error);
+      }
+    );
+    targetUnsubArray.push(unsub);
+  });
 };
 
 export const useDocenteStore = create<DocenteState>((set, get) => ({
@@ -365,13 +410,7 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
           get().subscribeToGroupsSubData(groupIds);
         } else {
           set({ students: [], categories: [], grades: [], activities: [], attendances: [], teams: [] });
-          if (studentsUnsubscribe) { studentsUnsubscribe(); studentsUnsubscribe = null; }
-          if (categoriesUnsubscribe) { categoriesUnsubscribe(); categoriesUnsubscribe = null; }
-          if (gradesUnsubscribe) { gradesUnsubscribe(); gradesUnsubscribe = null; }
-          if (activitiesUnsubscribe) { activitiesUnsubscribe(); activitiesUnsubscribe = null; }
-          if (attendancesUnsubscribe) { attendancesUnsubscribe(); attendancesUnsubscribe = null; }
-          if (teamsUnsubscribe) { teamsUnsubscribe(); teamsUnsubscribe = null; }
-          lastSubscribedGroupIds = [];
+          clearSubDataSubscriptions();
         }
       }, (error) => {
         console.error("Error subscribing to groups:", error);
@@ -390,106 +429,68 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
     }
 
     // Clean up previous sub-data listeners first
-    if (studentsUnsubscribe) {
-      studentsUnsubscribe();
-      studentsUnsubscribe = null;
-    }
-    if (categoriesUnsubscribe) {
-      categoriesUnsubscribe();
-      categoriesUnsubscribe = null;
-    }
-    if (gradesUnsubscribe) {
-      gradesUnsubscribe();
-      gradesUnsubscribe = null;
-    }
-    if (activitiesUnsubscribe) {
-      activitiesUnsubscribe();
-      activitiesUnsubscribe = null;
-    }
-    if (attendancesUnsubscribe) {
-      attendancesUnsubscribe();
-      attendancesUnsubscribe = null;
-    }
-    if (teamsUnsubscribe) {
-      teamsUnsubscribe();
-      teamsUnsubscribe = null;
-    }
-
+    clearSubDataSubscriptions();
     lastSubscribedGroupIds = [...groupIds];
 
     try {
-      // We do real-time onSnapshot for students, categories, grades, activities, attendances, teams
-      // 2. Subscribe to Students
-      const studentsQuery = query(collection(db, "students"), where("groupId", "in", groupIds));
-      studentsUnsubscribe = onSnapshot(studentsQuery, (snapshot) => {
-        const studentsList: Student[] = [];
-        snapshot.forEach((d) => {
-          studentsList.push({ id: d.id, ...d.data() } as Student);
-        });
-        set({ students: studentsList });
-      }, (error) => {
-        console.error("Error subscribing to students:", error);
-      });
+      // 2. Subscribe to Students (chunked by 30 groups) & chain scoped Grades listener
+      subscribeChunkedCollection<Student>(
+        "students",
+        "groupId",
+        groupIds,
+        (studentsList) => {
+          set({ students: studentsList });
+          const studentIds = studentsList.map((s) => s.id);
+          if (!arraysAreEqual(lastSubscribedStudentIds, studentIds)) {
+            clearGradesSubscriptions();
+            lastSubscribedStudentIds = [...studentIds];
+            subscribeChunkedCollection<Grade>(
+              "grades",
+              "studentId",
+              studentIds,
+              (gradesList) => set({ grades: gradesList }),
+              gradesUnsubscribers
+            );
+          }
+        },
+        subDataUnsubscribers
+      );
 
       // 3. Subscribe to Categories
-      const categoriesQuery = query(collection(db, "categories"), where("groupId", "in", groupIds));
-      categoriesUnsubscribe = onSnapshot(categoriesQuery, (snapshot) => {
-        const categoriesList: Category[] = [];
-        snapshot.forEach((d) => {
-          categoriesList.push({ id: d.id, ...d.data() } as Category);
-        });
-        set({ categories: categoriesList });
-      }, (error) => {
-        console.error("Error subscribing to categories:", error);
-      });
+      subscribeChunkedCollection<Category>(
+        "categories",
+        "groupId",
+        groupIds,
+        (categoriesList) => set({ categories: categoriesList }),
+        subDataUnsubscribers
+      );
 
-      // 4. Subscribe to Grades
-      // Let's query all grades.
-      gradesUnsubscribe = onSnapshot(collection(db, "grades"), (snapshot) => {
-        const gradesList: Grade[] = [];
-        snapshot.forEach((d) => {
-          gradesList.push({ id: d.id, ...d.data() } as Grade);
-        });
-        set({ grades: gradesList });
-      }, (error) => {
-        console.error("Error subscribing to grades:", error);
-      });
+      // 4. Subscribe to Activities
+      subscribeChunkedCollection<Activity>(
+        "activities",
+        "groupId",
+        groupIds,
+        (activitiesList) => set({ activities: activitiesList }),
+        subDataUnsubscribers
+      );
 
-      // 5. Subscribe to Activities
-      const activitiesQuery = query(collection(db, "activities"), where("groupId", "in", groupIds));
-      activitiesUnsubscribe = onSnapshot(activitiesQuery, (snapshot) => {
-        const activitiesList: Activity[] = [];
-        snapshot.forEach((d) => {
-          activitiesList.push({ id: d.id, ...d.data() } as Activity);
-        });
-        set({ activities: activitiesList });
-      }, (error) => {
-        console.error("Error subscribing to activities:", error);
-      });
+      // 5. Subscribe to Attendances
+      subscribeChunkedCollection<Attendance>(
+        "attendances",
+        "groupId",
+        groupIds,
+        (attendancesList) => set({ attendances: attendancesList }),
+        subDataUnsubscribers
+      );
 
-      // 6. Subscribe to Attendances
-      const attendancesQuery = query(collection(db, "attendances"), where("groupId", "in", groupIds));
-      attendancesUnsubscribe = onSnapshot(attendancesQuery, (snapshot) => {
-        const attendancesList: Attendance[] = [];
-        snapshot.forEach((d) => {
-          attendancesList.push({ id: d.id, ...d.data() } as Attendance);
-        });
-        set({ attendances: attendancesList });
-      }, (error) => {
-        console.error("Error subscribing to attendances:", error);
-      });
-
-      // 7. Subscribe to Teams
-      const teamsQuery = query(collection(db, "teams"), where("groupId", "in", groupIds));
-      teamsUnsubscribe = onSnapshot(teamsQuery, (snapshot) => {
-        const teamsList: Team[] = [];
-        snapshot.forEach((d) => {
-          teamsList.push({ id: d.id, ...d.data() } as Team);
-        });
-        set({ teams: teamsList });
-      }, (error) => {
-        console.error("Error subscribing to teams:", error);
-      });
+      // 6. Subscribe to Teams
+      subscribeChunkedCollection<Team>(
+        "teams",
+        "groupId",
+        groupIds,
+        (teamsList) => set({ teams: teamsList }),
+        subDataUnsubscribers
+      );
     } catch (e) {
       console.error("Error subscribing to group subdata:", e);
     }
@@ -884,26 +885,22 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
       try {
         const qStudents = query(collection(db, "students"), where("groupId", "==", groupId));
         const snapStudents = await getDocs(qStudents);
-        const batch = writeBatch(db);
+        const refsToDelete: ReturnType<typeof doc>[] = [];
         const studentIds: string[] = [];
         
         snapStudents.forEach((d) => {
           studentIds.push(d.id);
-          batch.delete(doc(db, "students", d.id));
+          refsToDelete.push(doc(db!, "students", d.id));
         });
         
-        // Also delete grades
-        if (studentIds.length > 0) {
-          // split into chunks if > 10
-          for (let i = 0; i < studentIds.length; i += 10) {
-            const chunk = studentIds.slice(i, i + 10);
-            const qGrades = query(collection(db, "grades"), where("studentId", "in", chunk));
-            const snapGrades = await getDocs(qGrades);
-            snapGrades.forEach(g => batch.delete(doc(db, "grades", g.id)));
-          }
+        // Also delete grades in chunks of 30
+        for (const chunk of chunkArray(studentIds, 30)) {
+          const qGrades = query(collection(db, "grades"), where("studentId", "in", chunk));
+          const snapGrades = await getDocs(qGrades);
+          snapGrades.forEach((g) => refsToDelete.push(doc(db!, "grades", g.id)));
         }
         
-        await batch.commit();
+        await deleteDocsInBatches(refsToDelete);
       } catch (e) {
         console.error("Error deleting all students:", e);
       }
@@ -1146,24 +1143,21 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
       try {
         const qAct = query(collection(db, "activities"), where("groupId", "==", groupId));
         const snapAct = await getDocs(qAct);
-        const batch = writeBatch(db);
+        const refsToDelete: ReturnType<typeof doc>[] = [];
         const activityIds: string[] = [];
         
         snapAct.forEach((d) => {
           activityIds.push(d.id);
-          batch.delete(doc(db, "activities", d.id));
+          refsToDelete.push(doc(db!, "activities", d.id));
         });
         
-        // delete related grades
-        if (activityIds.length > 0) {
-          for (let i = 0; i < activityIds.length; i += 10) {
-            const chunk = activityIds.slice(i, i + 10);
-            const qGrades = query(collection(db, "grades"), where("activityId", "in", chunk));
-            const snapGrades = await getDocs(qGrades);
-            snapGrades.forEach(g => batch.delete(doc(db, "grades", g.id)));
-          }
+        // delete related grades in chunks of 30
+        for (const chunk of chunkArray(activityIds, 30)) {
+          const qGrades = query(collection(db, "grades"), where("activityId", "in", chunk));
+          const snapGrades = await getDocs(qGrades);
+          snapGrades.forEach((g) => refsToDelete.push(doc(db!, "grades", g.id)));
         }
-        await batch.commit();
+        await deleteDocsInBatches(refsToDelete);
       } catch (e) {
         console.error("Error deleting all activities:", e);
       }

@@ -4,7 +4,6 @@
  */
 
 import React, { useState } from "react";
-import * as XLSX from "xlsx";
 import { useDocenteStore } from "../store/docenteStore";
 import StudentImporter from "./StudentImporter";
 import CategoryManager from "./CategoryManager";
@@ -12,7 +11,7 @@ import GradesTable from "./GradesTable";
 import AttendanceManager from "./AttendanceManager";
 import ActivitiesManager from "./ActivitiesManager";
 import TeamsManager from "./TeamsManager";
-import { ArrowLeft, Users, Settings, Plus, Trash2, Edit, Save, BookOpen, Key, AlertCircle, FileSpreadsheet, Percent, CalendarCheck, ClipboardList, Group as GroupIcon } from "lucide-react";
+import { ArrowLeft, Users, Settings, Plus, Trash2, Edit, Save, BookOpen, Key, AlertCircle, FileSpreadsheet, Percent, CalendarCheck, ClipboardList, Group as GroupIcon, Link2, Check } from "lucide-react";
 
 interface GroupDetailsProps {
   groupId: string;
@@ -46,8 +45,20 @@ export default function GroupDetails({ groupId, onBack }: GroupDetailsProps) {
   const [isEditingGroup, setIsEditingGroup] = useState(false);
   const [editGroupName, setEditGroupName] = useState(group?.name || "");
   const [editGroupYear, setEditGroupYear] = useState(group?.schoolYear || "");
-  const [editGroupReqAttendance, setEditGroupReqAttendance] = useState(group?.requiredAttendancePercentage || 80);
+  const [editGroupReqAttendance, setEditGroupReqAttendance] = useState(group?.requiredAttendancePercentage ?? 80);
   const [groupError, setGroupError] = useState<string | null>(null);
+  const [copiedPortalLink, setCopiedPortalLink] = useState(false);
+
+  const handleCopyPortalLink = async () => {
+    const portalUrl = `${window.location.origin}/portal`;
+    try {
+      await navigator.clipboard.writeText(portalUrl);
+      setCopiedPortalLink(true);
+      setTimeout(() => setCopiedPortalLink(false), 2500);
+    } catch {
+      prompt("Copia este enlace para tus alumnos:", portalUrl);
+    }
+  };
 
   // Manual student add state
   const [showAddSingle, setShowAddSingle] = useState(false);
@@ -124,8 +135,9 @@ export default function GroupDetails({ groupId, onBack }: GroupDetailsProps) {
     }
   };
 
-  const handleExportCredentialsExcel = () => {
+  const handleExportCredentialsExcel = async () => {
     if (students.length === 0) return;
+    const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
     const sheetData = students.map((s) => ({
       "Nombre Completo": s.name,
@@ -232,14 +244,29 @@ export default function GroupDetails({ groupId, onBack }: GroupDetailsProps) {
           </div>
         </div>
 
-        <button
-          id="btn-delete-group"
-          onClick={handleDeleteGroupClick}
-          className="flex items-center gap-1 px-3 py-1.5 border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold rounded-lg transition shadow-sm self-start"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Eliminar Grupo
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={handleCopyPortalLink}
+            className={`flex items-center gap-1.5 px-3 py-1.5 border text-xs font-semibold rounded-lg transition shadow-sm ${
+              copiedPortalLink
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                : "bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700"
+            }`}
+            title="Copiar enlace directo del Portal de Alumnos para enviar por WhatsApp"
+          >
+            {copiedPortalLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+            {copiedPortalLink ? "¡Enlace copiado!" : "Copiar Link Portal"}
+          </button>
+          <button
+            id="btn-delete-group"
+            onClick={handleDeleteGroupClick}
+            className="flex items-center gap-1 px-3 py-1.5 border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold rounded-lg transition shadow-sm"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Eliminar Grupo
+          </button>
+        </div>
       </div>
 
       {groupError && (

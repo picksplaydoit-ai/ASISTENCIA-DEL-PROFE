@@ -31,8 +31,12 @@ export default function CategoryManager({ groupId }: CategoryManagerProps) {
   const [editPercentage, setEditPercentage] = useState("");
   const [error, setError] = useState<string | null>(null);
   
-  const [attendancePercentage, setAttendancePercentage] = useState(group?.requiredAttendancePercentage || 80);
+  const [attendancePercentage, setAttendancePercentage] = useState(group?.requiredAttendancePercentage ?? 80);
   const [attendanceSaved, setAttendanceSaved] = useState(false);
+
+  React.useEffect(() => {
+    setAttendancePercentage(group?.requiredAttendancePercentage ?? 80);
+  }, [group?.id, group?.requiredAttendancePercentage]);
 
   const totalPercentage = categories.reduce((sum, cat) => sum + cat.percentage, 0);
 

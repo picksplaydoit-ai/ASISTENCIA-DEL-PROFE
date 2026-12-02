@@ -1,8 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    // Perfiles de docentes: solo el propio docente autenticado
+    match /teachers/{teacherId} {
+      allow read, write: if request.auth != null && request.auth.uid == teacherId;
+    }
+
+    // Colecciones escolares: lectura permitida para el Portal de Alumnos,
+    // escritura restringida exclusivamente a docentes autenticados.
+    match /groups/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /students/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /categories/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /grades/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /activities/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /attendances/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /teams/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
   }
 }
