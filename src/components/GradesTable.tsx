@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import * as XLSX from "xlsx";
 import { useDocenteStore } from "../store/docenteStore";
 import { Student, Category, Grade, Activity, Attendance } from "../types";
-import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus } from "lucide-react";
+import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus, Filter } from "lucide-react";
 import { exportGroupReportToExcel } from "../lib/exportExcel";
 
 interface GradesTableProps {
@@ -235,6 +235,26 @@ export default function GradesTable({ groupId }: GradesTableProps) {
   // Filtering state
   const [attendanceMonth, setAttendanceMonth] = useState<string>("all");
   const [activitiesCategory, setActivitiesCategory] = useState<string>(categories[0]?.id || "");
+  const [statusFilters, setStatusFilters] = useState<Array<"Aprobado" | "Reprobado" | "SD">>([]);
+
+  const toggleStatusFilter = (status: "Aprobado" | "Reprobado" | "SD") => {
+    setStatusFilters((prev) => {
+      if (prev.includes(status)) {
+        return prev.filter((s) => s !== status);
+      }
+      // Selecting the 3rd category means showing all -> reset to "Todos"
+      if (prev.length >= 2) {
+        return [];
+      }
+      return [...prev, status];
+    });
+  };
+
+  const getNormalizedStatusKey = (statusText: string): "Aprobado" | "Reprobado" | "SD" => {
+    if (statusText === "Aprobado") return "Aprobado";
+    if (statusText === "Sin Derecho" || statusText === "SD") return "SD";
+    return "Reprobado";
+  };
 
   // Derived Attendance Data
   const uniqueGroupAttendances = React.useMemo(() => {
@@ -259,6 +279,15 @@ export default function GradesTable({ groupId }: GradesTableProps) {
 
   // Group metrics
   const groupResults = React.useMemo(() => students.map(s => calculateStudentGrades(s, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage ?? 80, activities)), [students, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
+
+  const filteredStudentRows = React.useMemo(() => {
+    const paired = students.map((student, idx) => ({
+      student,
+      results: groupResults[idx] || calculateStudentGrades(student, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage ?? 80, activities),
+    }));
+    if (statusFilters.length === 0) return paired;
+    return paired.filter(({ results }) => statusFilters.includes(getNormalizedStatusKey(results.statusText)));
+  }, [students, groupResults, statusFilters, categories, grades, uniqueGroupAttendances, group?.requiredAttendancePercentage, activities]);
   
   const totalStudents = students.length;
   const approvedCount = React.useMemo(() => groupResults.filter(r => r.statusText === "Aprobado").length, [groupResults]);
@@ -364,21 +393,45 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                   : `${allGroupDates.length} ${allGroupDates.length === 1 ? "sesión registrada" : "sesiones registradas"}`}
               </div>
             </div>
-            <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilters(["Aprobado"]);
+                setActiveTab("matrix");
+              }}
+              className="text-left bg-blue-50 hover:bg-blue-100/70 border border-blue-100 rounded-xl p-4 transition cursor-pointer"
+              title="Ver solo aprobados en Calificaciones"
+            >
               <div className="text-blue-600 text-xs font-bold uppercase tracking-wider mb-1">Aprobados</div>
               <div className="text-3xl font-black text-blue-900">{approvedCount} <span className="text-sm font-medium text-blue-600/70">/ {totalStudents}</span></div>
               <div className="text-[10px] font-semibold text-blue-500 mt-1">{totalStudents > 0 ? Math.round((approvedCount / totalStudents) * 100) : 0}% del grupo</div>
-            </div>
-            <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilters(["Reprobado"]);
+                setActiveTab("matrix");
+              }}
+              className="text-left bg-rose-50 hover:bg-rose-100/70 border border-rose-100 rounded-xl p-4 transition cursor-pointer"
+              title="Ver solo reprobados en Calificaciones"
+            >
               <div className="text-rose-600 text-xs font-bold uppercase tracking-wider mb-1">Reprobados</div>
               <div className="text-3xl font-black text-rose-900">{failedCount} <span className="text-sm font-medium text-rose-600/70">/ {totalStudents}</span></div>
               <div className="text-[10px] font-semibold text-rose-500 mt-1">{totalStudents > 0 ? Math.round((failedCount / totalStudents) * 100) : 0}% del grupo</div>
-            </div>
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4">
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilters(["SD"]);
+                setActiveTab("matrix");
+              }}
+              className="text-left bg-rose-50 hover:bg-rose-100/70 border border-rose-200 rounded-xl p-4 transition cursor-pointer"
+              title="Ver solo Sin Derecho (SD) en Calificaciones"
+            >
               <div className="text-rose-700 text-xs font-bold uppercase tracking-wider mb-1">Sin Derecho (SD)</div>
               <div className="text-3xl font-black text-rose-900">{sdCount} <span className="text-sm font-medium text-rose-600/70">/ {totalStudents}</span></div>
               <div className="text-[10px] font-semibold text-rose-600 mt-1">{totalStudents > 0 ? Math.round((sdCount / totalStudents) * 100) : 0}% del grupo</div>
-            </div>
+            </button>
           </div>
         </div>
       )}
@@ -394,6 +447,85 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               </span>
             </div>
           )}
+
+          {/* Status Multi-Filter Bar (1 or up to 2 categories) */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-xl p-3 mb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 mr-1">
+                <Filter className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Filtrar estatus</span>
+                <span className="text-[10px] font-normal text-slate-400">(1 o 2):</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilters([])}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border ${
+                  statusFilters.length === 0
+                    ? "bg-slate-800 text-white border-slate-800 shadow-sm"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                Todos ({totalStudents})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleStatusFilter("Aprobado")}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                  statusFilters.includes("Aprobado")
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                    : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                }`}
+              >
+                {statusFilters.includes("Aprobado") && <Check className="w-3 h-3" />}
+                <span>Aprobados ({approvedCount})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleStatusFilter("Reprobado")}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                  statusFilters.includes("Reprobado")
+                    ? "bg-rose-600 text-white border-rose-600 shadow-sm"
+                    : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
+                }`}
+              >
+                {statusFilters.includes("Reprobado") && <Check className="w-3 h-3" />}
+                <span>Reprobados ({failedCount})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleStatusFilter("SD")}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition border flex items-center gap-1.5 ${
+                  statusFilters.includes("SD")
+                    ? "bg-red-700 text-white border-red-700 shadow-sm"
+                    : "bg-white text-red-700 border-red-200 hover:bg-red-50"
+                }`}
+              >
+                {statusFilters.includes("SD") && <Check className="w-3 h-3" />}
+                <span>Sin Derecho / SD ({sdCount})</span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-slate-500">
+              <span>
+                Mostrando <strong className="text-slate-800">{filteredStudentRows.length}</strong> de{" "}
+                <strong className="text-slate-800">{totalStudents}</strong>
+              </span>
+              {statusFilters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilters([])}
+                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-0.5"
+                >
+                  <X className="w-3 h-3" />
+                  Limpiar
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="border border-slate-100 rounded-xl overflow-hidden overflow-x-auto shadow-sm bg-white">
             <table className="w-full text-left text-xs text-slate-600 border-collapse min-w-[700px]">
@@ -415,8 +547,29 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {students.map((student, studentIdx) => {
-                  const results = groupResults[studentIdx] || calculateStudentGrades(student, categories, grades, attendances, group?.requiredAttendancePercentage ?? 80, activities);
+                {filteredStudentRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5 + categories.length} className="px-4 py-10 text-center text-slate-400">
+                      <div className="flex flex-col items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-500">
+                          {totalStudents === 0
+                            ? "No hay alumnos registrados en este grupo."
+                            : "No hay alumnos con el estatus seleccionado."}
+                        </span>
+                        {statusFilters.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilters([])}
+                            className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-lg transition"
+                          >
+                            Mostrar todos los alumnos
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                filteredStudentRows.map(({ student, results }) => {
                   return (
                     <tr key={student.id} className="hover:bg-slate-50/50 transition">
                       <td className="px-4 py-3 font-mono font-medium text-slate-500">{student.matricula}</td>
@@ -547,7 +700,8 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
