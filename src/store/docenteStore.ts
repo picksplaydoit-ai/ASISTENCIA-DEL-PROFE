@@ -817,16 +817,31 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
   },
 
   updateStudentOverride: async (studentId, manualFinalGrade, manualStatus) => {
+    const safeGrade =
+      manualFinalGrade === undefined || manualFinalGrade === null || Number.isNaN(manualFinalGrade)
+        ? null
+        : manualFinalGrade;
+    const safeStatus = manualStatus === undefined ? null : manualStatus;
+
+    // Optimistically update local state immediately (both Firebase & LocalStorage modes)
+    set((state) => ({
+      students: state.students.map((s) =>
+        s.id === studentId ? { ...s, manualFinalGrade: safeGrade, manualStatus: safeStatus } : s
+      ),
+    }));
+
     if (!isLocalStorageFallback && db) {
       try {
-        await setDoc(doc(db, "students", studentId), { manualFinalGrade, manualStatus }, { merge: true });
+        await setDoc(
+          doc(db, "students", studentId),
+          { manualFinalGrade: safeGrade, manualStatus: safeStatus },
+          { merge: true }
+        );
       } catch (e) {
-        console.error("Error updating student override:", e);
+        console.error("Error updating student override in Firestore:", e);
+        throw e;
       }
     } else {
-      set((state) => ({
-        students: state.students.map((s) => (s.id === studentId ? { ...s, manualFinalGrade, manualStatus } : s)),
-      }));
       setTimeout(() => get().saveLocalData(), 0);
     }
   },
@@ -1004,9 +1019,9 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
       categoryId,
       activityName: activityName.trim(),
       grade: score,
-      activityId,
-      delivered,
-      deliveredWorks,
+      ...(activityId !== undefined ? { activityId } : {}),
+      ...(delivered !== undefined ? { delivered } : {}),
+      ...(deliveredWorks !== undefined ? { deliveredWorks } : {}),
       date: getMexicoCityDateString(),
     };
 
@@ -1444,7 +1459,28 @@ export const useDocenteStore = create<DocenteState>((set, get) => ({
         set({ activeStudentAttendances: attendancesList });
       });
 
-      studentPortalUnsubscribers.push(unsubCats, unsubGrades, unsubActivities, unsubAttendances);
+      // 5. Subscribe to Student document (for live manualFinalGrade / manualStatus updates)
+      const unsubStudent = onSnapshot(doc(db, "students", studentId), (docSnap) => {
+        if (docSnap.exists()) {
+          set({ activeStudent: { id: docSnap.id, ...docSnap.data() } as Student });
+        }
+      });
+
+      // 6. Subscribe to Group document (for live requiredAttendancePercentage updates)
+      const unsubGroup = onSnapshot(doc(db, "groups", groupId), (docSnap) => {
+        if (docSnap.exists()) {
+          set({ activeStudentGroup: { id: docSnap.id, ...docSnap.data() } as Group });
+        }
+      });
+
+      studentPortalUnsubscribers.push(
+        unsubCats,
+        unsubGrades,
+        unsubActivities,
+        unsubAttendances,
+        unsubStudent,
+        unsubGroup
+      );
     } catch (e) {
       console.error("Error subscribing to student portal data:", e);
     }

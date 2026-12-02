@@ -190,6 +190,47 @@ export default function GradesTable({ groupId }: GradesTableProps) {
   // Edit Override State
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
   const [inlineEditGrade, setInlineEditGrade] = useState<string>("");
+  const [savedOverrideId, setSavedOverrideId] = useState<string | null>(null);
+  const isCommittingRef = React.useRef(false);
+
+  const startInlineEdit = (student: Student, calculatedGrade: number) => {
+    isCommittingRef.current = false;
+    setInlineEditId(student.id);
+    setInlineEditGrade(
+      student.manualFinalGrade !== undefined && student.manualFinalGrade !== null
+        ? student.manualFinalGrade.toString()
+        : calculatedGrade.toString()
+    );
+  };
+
+  const commitInlineGrade = async (student: Student) => {
+    if (isCommittingRef.current) return;
+    isCommittingRef.current = true;
+
+    const trimmed = inlineEditGrade.trim();
+    let val: number | null = null;
+    if (trimmed !== "") {
+      const parsed = parseFloat(trimmed);
+      if (!Number.isNaN(parsed)) {
+        val = Math.max(0, Math.min(100, Math.round(parsed * 10) / 10));
+      } else {
+        setInlineEditId(null);
+        return;
+      }
+    }
+
+    setInlineEditId(null);
+    try {
+      await updateStudentOverride(student.id, val, student.manualStatus ?? null);
+      setSavedOverrideId(student.id);
+      setTimeout(() => {
+        setSavedOverrideId((prev) => (prev === student.id ? null : prev));
+      }, 1500);
+    } catch (err) {
+      console.error("No se pudo guardar el promedio manual:", err);
+      alert("No se pudo guardar el cambio en el promedio. Verifica tu conexión e intenta de nuevo.");
+    }
+  };
 
   // Filtering state
   const [attendanceMonth, setAttendanceMonth] = useState<string>("all");
@@ -425,39 +466,53 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                         )}
                       </td>
                       <td 
-                        className="px-4 py-3 text-center font-bold bg-indigo-50/10 text-indigo-700 text-sm cursor-pointer hover:bg-indigo-50"
-                        title="Doble clic para editar"
-                        onDoubleClick={() => {
-                          setInlineEditId(student.id);
-                          setInlineEditGrade(student.manualFinalGrade !== undefined && student.manualFinalGrade !== null ? student.manualFinalGrade.toString() : results.calculatedGrade.toString());
+                        className="px-4 py-3 text-center font-bold bg-indigo-50/10 text-indigo-700 text-sm cursor-pointer hover:bg-indigo-50 transition"
+                        title="Clic o doble clic para editar el promedio manualmente (deja vacío para volver a automático)"
+                        onClick={() => {
+                          if (inlineEditId !== student.id) {
+                            startInlineEdit(student, results.calculatedGrade);
+                          }
                         }}
                       >
                         {inlineEditId === student.id ? (
-                          <input 
-                            type="number"
-                            autoFocus
-                            className="w-16 p-1 text-center border border-indigo-300 rounded text-sm"
-                            value={inlineEditGrade}
-                            onChange={e => setInlineEditGrade(e.target.value)}
-                            onBlur={async () => {
-                              const val = inlineEditGrade === "" ? null : parseFloat(inlineEditGrade);
-                              await updateStudentOverride(student.id, val, student.manualStatus);
-                              setInlineEditId(null);
-                            }}
-                            onKeyDown={async (e) => {
-                              if (e.key === "Enter") {
-                                 const val = inlineEditGrade === "" ? null : parseFloat(inlineEditGrade);
-                                 await updateStudentOverride(student.id, val, student.manualStatus);
-                                 setInlineEditId(null);
-                              } else if (e.key === "Escape") {
-                                 setInlineEditId(null);
-                              }
-                            }}
-                          />
+                          <div
+                            className="flex items-center justify-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input 
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              max="100"
+                              autoFocus
+                              className="w-16 p-1 text-center border border-indigo-400 bg-white rounded text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                              value={inlineEditGrade}
+                              onChange={e => setInlineEditGrade(e.target.value)}
+                              onBlur={() => commitInlineGrade(student)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  commitInlineGrade(student);
+                                } else if (e.key === "Escape") {
+                                  isCommittingRef.current = true;
+                                  setInlineEditId(null);
+                                }
+                              }}
+                            />
+                          </div>
                         ) : (
-                          <div className="flex flex-col items-center">
-                            <span>{results.finalGrade}</span>
-                            {student.manualFinalGrade !== undefined && student.manualFinalGrade !== null && <span className="text-[9px] text-indigo-400 leading-none">Manual</span>}
+                          <div className="flex flex-col items-center group">
+                            <div className="flex items-center gap-1">
+                              <span>{results.finalGrade}</span>
+                              {savedOverrideId === student.id ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Edit3 className="w-3 h-3 text-indigo-300 group-hover:text-indigo-600 transition" />
+                              )}
+                            </div>
+                            {student.manualFinalGrade !== undefined && student.manualFinalGrade !== null && (
+                              <span className="text-[9px] text-indigo-500 leading-none font-semibold mt-0.5">Manual</span>
+                            )}
                           </div>
                         )}
                       </td>
@@ -466,7 +521,12 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                           value={student.manualStatus || ""}
                           onChange={async (e) => {
                             const val = e.target.value === "" ? null : e.target.value as any;
-                            await updateStudentOverride(student.id, student.manualFinalGrade, val);
+                            try {
+                              await updateStudentOverride(student.id, student.manualFinalGrade ?? null, val);
+                            } catch (err) {
+                              console.error("No se pudo guardar el estatus manual:", err);
+                              alert("No se pudo guardar el cambio de estatus. Intenta de nuevo.");
+                            }
                           }}
                           className={`inline-flex items-center pl-2.5 pr-6 py-1 rounded-full text-xs font-bold shadow-sm appearance-none outline-none cursor-pointer text-center bg-no-repeat w-full max-w-[125px] ${
                             results.statusText === "Aprobado"
