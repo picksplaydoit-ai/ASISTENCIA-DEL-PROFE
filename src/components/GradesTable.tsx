@@ -162,6 +162,85 @@ export function calculateStudentGrades(
   };
 }
 
+// Wrapper with synchronized top horizontal scrollbar + bounded vertical scroll for sticky headers/columns
+function SyncedScrollTable({ children }: { children: React.ReactNode }) {
+  const topScrollRef = React.useRef<HTMLDivElement>(null);
+  const tableScrollRef = React.useRef<HTMLDivElement>(null);
+  const syncingRef = React.useRef<"top" | "bottom" | null>(null);
+  const [scrollWidth, setScrollWidth] = React.useState(0);
+  const [hasOverflow, setHasOverflow] = React.useState(false);
+
+  React.useEffect(() => {
+    const tableContainer = tableScrollRef.current;
+    if (!tableContainer) return;
+
+    const updateDimensions = () => {
+      const sw = tableContainer.scrollWidth;
+      const cw = tableContainer.clientWidth;
+      setScrollWidth(sw);
+      setHasOverflow(sw > cw + 2);
+    };
+
+    updateDimensions();
+
+    const observer = new ResizeObserver(updateDimensions);
+    observer.observe(tableContainer);
+    const tableEl = tableContainer.querySelector("table");
+    if (tableEl) observer.observe(tableEl);
+    window.addEventListener("resize", updateDimensions);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateDimensions);
+    };
+  }, [children]);
+
+  const handleTopScroll = () => {
+    if (syncingRef.current === "bottom") {
+      syncingRef.current = null;
+      return;
+    }
+    if (topScrollRef.current && tableScrollRef.current) {
+      syncingRef.current = "top";
+      tableScrollRef.current.scrollLeft = topScrollRef.current.scrollLeft;
+    }
+  };
+
+  const handleTableScroll = () => {
+    if (syncingRef.current === "top") {
+      syncingRef.current = null;
+      return;
+    }
+    if (topScrollRef.current && tableScrollRef.current) {
+      syncingRef.current = "bottom";
+      topScrollRef.current.scrollLeft = tableScrollRef.current.scrollLeft;
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      {hasOverflow && (
+        <div
+          ref={topScrollRef}
+          onScroll={handleTopScroll}
+          className="overflow-x-auto overflow-y-hidden rounded-lg bg-slate-100/80 border border-slate-200/80"
+          style={{ height: 14 }}
+          title="Desliza horizontalmente para ver todas las columnas"
+        >
+          <div style={{ width: scrollWidth, height: 1 }} />
+        </div>
+      )}
+      <div
+        ref={tableScrollRef}
+        onScroll={handleTableScroll}
+        className="border border-slate-200/80 rounded-xl overflow-auto max-h-[70vh] shadow-sm bg-white relative"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function GradesTable({ groupId }: GradesTableProps) {
   const groups = useDocenteStore((state) => state.groups);
   const group = groups.find(g => g.id === groupId);
@@ -569,23 +648,23 @@ export default function GradesTable({ groupId }: GradesTableProps) {
             </div>
           </div>
 
-          <div className="border border-slate-100 rounded-xl overflow-hidden overflow-x-auto shadow-sm bg-white">
-            <table className="w-full text-left text-xs text-slate-600 border-collapse min-w-[700px]">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold">
+          <SyncedScrollTable>
+            <table className="w-full text-left text-xs text-slate-600 border-separate border-spacing-0 min-w-[700px]">
+              <thead className="text-slate-500 font-semibold">
                 <tr>
-                  <th className="px-4 py-3.5 w-16">Matrícula</th>
-                  <th className="px-4 py-3.5">Alumno</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 w-24">Matrícula</th>
+                  <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-3.5 min-w-[175px] max-w-[220px]">Alumno</th>
                   {categories.map((cat) => (
-                    <th key={cat.id} className="px-4 py-3.5 text-center font-semibold">
+                    <th key={cat.id} className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 text-center font-semibold">
                       <div>{cat.name}</div>
                       <div className="text-[10px] text-slate-400 font-normal">Pond: {cat.percentage}%</div>
                     </th>
                   ))}
-                  <th className="px-4 py-3.5 text-center font-bold text-slate-500 w-24">Asistencia</th>
-                  <th className="px-4 py-3.5 text-center font-bold bg-indigo-50/30 text-indigo-950 w-28">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 text-center font-bold text-slate-500 w-24">Asistencia</th>
+                  <th className="sticky top-0 z-20 bg-indigo-50 border-b border-slate-200 px-4 py-3.5 text-center font-bold text-indigo-950 w-28">
                     Promedio Final
                   </th>
-                  <th className="px-4 py-3.5 text-center w-36">Estatus</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 text-center w-36">Estatus</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -613,9 +692,9 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                 ) : (
                 filteredStudentRows.map(({ student, results }) => {
                   return (
-                    <tr key={student.id} className="hover:bg-slate-50/50 transition">
-                      <td className="px-4 py-3 font-mono font-medium text-slate-500">{student.matricula}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">
+                    <tr key={student.id} className="group hover:bg-slate-50 transition">
+                      <td className="px-4 py-3 font-mono font-medium text-slate-500 border-b border-slate-100">{student.matricula}</td>
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-100 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-3 font-semibold text-slate-800 min-w-[175px] max-w-[220px]">
                         {student.name}
                         {results.isOverridden && <span className="ml-2 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-bold">Editado M.</span>}
                       </td>
@@ -763,7 +842,7 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                 )}
               </tbody>
             </table>
-          </div>
+          </SyncedScrollTable>
         </div>
       )}
 
@@ -784,22 +863,22 @@ export default function GradesTable({ groupId }: GradesTableProps) {
             </select>
           </div>
 
-          <div className="border border-slate-100 rounded-xl overflow-hidden overflow-x-auto shadow-sm bg-white">
-            <table className="w-full text-left text-xs text-slate-600 border-collapse min-w-[800px]">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold sticky top-0">
+          <SyncedScrollTable>
+            <table className="w-full text-left text-xs text-slate-600 border-separate border-spacing-0 min-w-[800px]">
+              <thead className="text-slate-500 font-semibold">
                 <tr>
-                  <th className="px-4 py-3.5 w-16">Matrícula</th>
-                  <th className="px-4 py-3.5 min-w-[150px]">Alumno</th>
-                  <th className="px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-r border-slate-100">%</th>
-                  <th className="px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-r border-slate-100">Asistencias</th>
-                  <th className="px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-r border-slate-100">Faltas</th>
-                  <th className="px-4 py-3.5 min-w-[120px] bg-slate-100 border-r border-slate-100">Días de Falta</th>
-                  <th className="px-4 py-3.5 min-w-[150px] bg-slate-100 border-r border-slate-100">Observaciones</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 w-24">Matrícula</th>
+                  <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-3.5 min-w-[165px]">Alumno</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-b border-r border-slate-200">%</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-b border-r border-slate-200">Asistencias</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center font-bold text-slate-800 bg-slate-100 border-b border-r border-slate-200">Faltas</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 min-w-[120px] bg-slate-100 border-b border-r border-slate-200">Días de Falta</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 min-w-[150px] bg-slate-100 border-b border-r border-slate-200">Observaciones</th>
                   {uniqueDates.map(d => {
                     const att = filteredAttendances.find(a => a.date === d);
                     const dayObs = att?.dayObservation;
                     return (
-                      <th key={d} className="px-2 py-3.5 text-center font-medium whitespace-nowrap min-w-[50px]">
+                      <th key={d} className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-3.5 text-center font-medium whitespace-nowrap min-w-[50px]">
                         <div className="flex flex-col items-center">
                           <span>{d.substring(5)}</span>
                           {dayObs && (
@@ -846,9 +925,9 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                   const pct = totalDays > 0 ? ((presents / totalDays) * 100).toFixed(1) : "0.0";
 
                   return (
-                    <tr key={student.id} className="hover:bg-slate-50/50 transition">
-                      <td className="px-4 py-2.5 font-mono font-medium text-slate-500">{student.matricula}</td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-800 truncate max-w-[200px]" title={student.name}>{student.name}</td>
+                    <tr key={student.id} className="group hover:bg-slate-50 transition">
+                      <td className="px-4 py-2.5 font-mono font-medium text-slate-500 border-b border-slate-100">{student.matricula}</td>
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-100 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-2.5 font-semibold text-slate-800 truncate max-w-[200px]" title={student.name}>{student.name}</td>
                       <td className="px-4 py-2.5 text-center font-bold bg-slate-50 border-x border-slate-100">
                         {totalDays === 0 ? (
                           <span className="text-slate-400 font-normal">—</span>
@@ -913,7 +992,7 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                 })}
               </tbody>
             </table>
-          </div>
+          </SyncedScrollTable>
         </div>
       )}
 
@@ -934,17 +1013,17 @@ export default function GradesTable({ groupId }: GradesTableProps) {
             </select>
           </div>
 
-          <div className="border border-slate-100 rounded-xl overflow-hidden overflow-x-auto shadow-sm bg-white">
-            <table className="w-full text-left text-xs text-slate-600 border-collapse min-w-[700px]">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold sticky top-0">
+          <SyncedScrollTable>
+            <table className="w-full text-left text-xs text-slate-600 border-separate border-spacing-0 min-w-[700px]">
+              <thead className="text-slate-500 font-semibold">
                 <tr>
-                  <th className="px-4 py-3.5 w-16">Matrícula</th>
-                  <th className="px-4 py-3.5 min-w-[150px]">Alumno</th>
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 w-24">Matrícula</th>
+                  <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-3.5 min-w-[165px]">Alumno</th>
                   {filteredActivities.length === 0 ? (
-                    <th className="px-4 py-3.5 font-normal text-slate-400 italic text-center">No hay actividades</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 font-normal text-slate-400 italic text-center">No hay actividades</th>
                   ) : (
                     filteredActivities.map(act => (
-                      <th key={act.id} className="px-4 py-3.5 text-center min-w-[100px]">
+                      <th key={act.id} className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-3.5 text-center min-w-[100px]">
                         <div className="font-semibold text-slate-800">{act.name}</div>
                         <div className="text-[9px] text-slate-400 mt-0.5">
                           {act.type === 'numeric' ? 'Calif (0-100)' : act.type === 'boolean' ? 'Entregado' : `Trabajos (/${act.totalWorks})`}
@@ -957,9 +1036,9 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               <tbody className="divide-y divide-slate-100">
                 {students.map((student) => {
                   return (
-                    <tr key={student.id} className="hover:bg-slate-50/50 transition">
-                      <td className="px-4 py-2.5 font-mono font-medium text-slate-500">{student.matricula}</td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-800 truncate max-w-[200px]" title={student.name}>{student.name}</td>
+                    <tr key={student.id} className="group hover:bg-slate-50 transition">
+                      <td className="px-4 py-2.5 font-mono font-medium text-slate-500 border-b border-slate-100">{student.matricula}</td>
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-100 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] px-4 py-2.5 font-semibold text-slate-800 truncate max-w-[200px]" title={student.name}>{student.name}</td>
                       {filteredActivities.length === 0 ? (
                         <td className="px-4 py-2.5 text-center">-</td>
                       ) : (
@@ -987,7 +1066,7 @@ export default function GradesTable({ groupId }: GradesTableProps) {
                 })}
               </tbody>
             </table>
-          </div>
+          </SyncedScrollTable>
         </div>
       )}
 
