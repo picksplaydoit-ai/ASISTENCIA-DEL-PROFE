@@ -439,11 +439,14 @@ export default function GradesTable({ groupId }: GradesTableProps) {
     const XLSX = await import("xlsx");
     const rows = filteredStudentRows.map(({ student, results }) => ({
       Alumno: student.name,
+      "Asistencia (%)": allGroupDates.length === 0 ? "—" : `${results.attendancePct.toFixed(1)}%`,
+      Asistencias: results.presentClasses,
+      Faltas: results.absentClasses,
       "Calificación Final": formatFinalDisplay(results),
     }));
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!cols"] = [{ wch: 36 }, { wch: 20 }];
+    ws["!cols"] = [{ wch: 36 }, { wch: 16 }, { wch: 13 }, { wch: 10 }, { wch: 20 }];
     XLSX.utils.book_append_sheet(wb, ws, "Calificación Final");
     const safeGroupName = (group?.name || "Grupo").replace(/[\\/:*?"<>|]/g, "_");
     XLSX.writeFile(wb, `Calificacion_Final_${safeGroupName}.xlsx`);
@@ -750,18 +753,21 @@ export default function GradesTable({ groupId }: GradesTableProps) {
             </div>
           </div>
 
-          {/* Ultra-clean 2-Column Table: Alumno & Calificación Final */}
+          {/* Ultra-clean Table: Alumno, Asistencia & Calificación Final */}
           <div className="border border-[#EAE4D9] rounded-2xl overflow-auto max-h-[70vh] shadow-xs bg-white">
             <table className="w-full text-left border-separate border-spacing-0">
               <thead>
                 <tr>
-                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-4 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider w-12 text-center">
+                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-3 sm:px-4 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider w-10 text-center">
                     #
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-4 py-3 text-xs font-extrabold text-[#161B26] uppercase tracking-wider">
+                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-3 sm:px-4 py-3 text-xs font-extrabold text-[#161B26] uppercase tracking-wider">
                     Alumno
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#F0F4FA] border-b border-[#EAE4D9] px-5 py-3 text-xs font-extrabold text-[#1B3B6F] uppercase tracking-wider text-right w-44">
+                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-3 sm:px-4 py-3 text-xs font-extrabold text-slate-600 uppercase tracking-wider text-center w-32">
+                    Asistencia
+                  </th>
+                  <th className="sticky top-0 z-20 bg-[#F0F4FA] border-b border-[#EAE4D9] px-4 sm:px-5 py-3 text-xs font-extrabold text-[#1B3B6F] uppercase tracking-wider text-right w-36 sm:w-44">
                     Calificación Final
                   </th>
                 </tr>
@@ -769,7 +775,7 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               <tbody className="divide-y divide-slate-100">
                 {filteredStudentRows.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="px-4 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-400">
                       {totalStudents === 0
                         ? "No hay alumnos registrados en este grupo."
                         : "No hay alumnos que coincidan con el filtro."}
@@ -783,16 +789,40 @@ export default function GradesTable({ groupId }: GradesTableProps) {
 
                     return (
                       <tr key={`final-${student.id}`} className="hover:bg-[#FAF8F5] transition">
-                        <td className="px-4 py-3 text-xs font-mono text-slate-400 text-center border-b border-slate-100">
+                        <td className="px-3 sm:px-4 py-3 text-xs font-mono text-slate-400 text-center border-b border-slate-100">
                           {index + 1}
                         </td>
-                        <td className="px-4 py-3 border-b border-slate-100">
+                        <td className="px-3 sm:px-4 py-3 border-b border-slate-100">
                           <div className="font-bold text-sm text-[#161B26] leading-snug">
                             {student.name}
                           </div>
                         </td>
+                        <td className="px-3 sm:px-4 py-2.5 text-center border-b border-slate-100">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-xs font-bold tabular-nums ${
+                              allGroupDates.length === 0
+                                ? "text-slate-400 font-normal"
+                                : results.hasDerecho
+                                ? "text-emerald-700 bg-emerald-50"
+                                : "text-rose-700 bg-rose-100 font-extrabold ring-1 ring-rose-300"
+                            }`}
+                          >
+                            {allGroupDates.length === 0 ? "—" : `${results.attendancePct.toFixed(1)}%`}
+                          </span>
+                          {allGroupDates.length > 0 && (
+                            <div className="flex flex-col text-[10px] leading-tight font-medium mt-0.5">
+                              <span className="text-slate-500">
+                                {results.presentClasses}/{results.totalClasses} asist.
+                              </span>
+                              <span className={results.absentClasses > 0 ? "text-rose-600 font-bold" : "text-slate-400"}>
+                                {results.absentClasses} {results.absentClasses === 1 ? "falta" : "faltas"}
+                                {results.justifiedClasses > 0 && ` (${results.justifiedClasses} just.)`}
+                              </span>
+                            </div>
+                          )}
+                        </td>
                         <td
-                          className="px-5 py-3 text-right border-b border-slate-100 cursor-pointer"
+                          className="px-4 sm:px-5 py-3 text-right border-b border-slate-100 cursor-pointer"
                           title="Clic para editar calificación final manualmente"
                           onClick={() => {
                             if (inlineEditId !== student.id) {
