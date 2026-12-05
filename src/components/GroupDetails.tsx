@@ -317,67 +317,79 @@ export default function GroupDetails({ groupId, onBack }: GroupDetailsProps) {
         </div>
       </div>
 
-      {/* Secondary Level Tab Bar */}
-      <div className="flex overflow-x-auto border-b border-slate-100 bg-white rounded-xl p-1 shadow-sm gap-1">
+      {/* Secondary Level Tab Bar — Sticky for instant navigation */}
+      <div className="sticky top-[68px] z-30 flex overflow-x-auto border border-[#EAE4D9] bg-white/95 backdrop-blur-sm rounded-2xl p-1.5 shadow-sm gap-1">
         <button
           id="subtab-students"
           onClick={() => setActiveTab("students")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "students" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[115px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "students" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <Users className="w-4 h-4" />
-          Alumnos
+          <Users className="w-4 h-4 shrink-0" />
+          <span>Alumnos</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${activeTab === "students" ? "bg-white/20 text-white" : "bg-[#FAF8F5] text-slate-500"}`}>
+            {students.length}
+          </span>
         </button>
         <button
           id="subtab-attendance"
           onClick={() => setActiveTab("attendance")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "attendance" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[110px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "attendance" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <CalendarCheck className="w-4 h-4" />
-          Asistencia
+          <CalendarCheck className="w-4 h-4 shrink-0" />
+          <span>Asistencia</span>
         </button>
         <button
           id="subtab-teams"
           onClick={() => setActiveTab("teams")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "teams" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[100px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "teams" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <GroupIcon className="w-4 h-4" />
-          Equipos
+          <GroupIcon className="w-4 h-4 shrink-0" />
+          <span>Equipos</span>
         </button>
         <button
           id="subtab-categories"
           onClick={() => setActiveTab("categories")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "categories" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[115px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "categories" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <Percent className="w-4 h-4" />
-          Rúbrica
+          <Percent className="w-4 h-4 shrink-0" />
+          <span>Rúbrica</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
+            activeTab === "categories"
+              ? "bg-white/20 text-white"
+              : totalPercentage === 100
+              ? "bg-[#E6F7F5] text-[#0F766E]"
+              : "bg-amber-100 text-amber-700"
+          }`}>
+            {totalPercentage}%
+          </span>
         </button>
         <button
           id="subtab-activities"
           onClick={() => setActiveTab("activities")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "activities" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[110px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "activities" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <ClipboardList className="w-4 h-4" />
-          Actividades
+          <ClipboardList className="w-4 h-4 shrink-0" />
+          <span>Actividades</span>
         </button>
         <button
           id="subtab-grades"
           onClick={() => setActiveTab("grades")}
-          className={`flex-1 min-w-[105px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold rounded-lg transition ${
-            activeTab === "grades" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          className={`flex-1 min-w-[125px] shrink-0 sm:shrink flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold rounded-xl transition ${
+            activeTab === "grades" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-[#FAF8F5]"
           }`}
         >
-          <FileSpreadsheet className="w-4 h-4" />
-          Calificaciones
+          <FileSpreadsheet className="w-4 h-4 shrink-0" />
+          <span>Calificaciones</span>
         </button>
       </div>
 

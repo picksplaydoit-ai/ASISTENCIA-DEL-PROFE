@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { useDocenteStore } from "../store/docenteStore";
 import { Student, Category, Grade, Activity, Attendance } from "../types";
-import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus, Filter, Search, RotateCcw } from "lucide-react";
+import { Save, HelpCircle, Edit3, ClipboardList, Check, TrendingUp, AlertCircle, LayoutDashboard, CalendarDays, Edit, X, Download, Minus, Filter, Search, RotateCcw, Award, Copy } from "lucide-react";
 import { exportGroupReportToExcel } from "../lib/exportExcel";
 
 interface GradesTableProps {
@@ -263,7 +263,10 @@ export default function GradesTable({ groupId }: GradesTableProps) {
   const saveGrade = useDocenteStore((state) => state.saveGrade);
   const updateStudentOverride = useDocenteStore((state) => state.updateStudentOverride);
 
-  const [activeTab, setActiveTab] = useState<"dashboard" | "matrix" | "attendance" | "activities">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "matrix" | "final" | "attendance" | "activities">("dashboard");
+  const [roundFinalGrades, setRoundFinalGrades] = useState<boolean>(false);
+  const [showSDInFinal, setShowSDInFinal] = useState<boolean>(true);
+  const [copiedFinalList, setCopiedFinalList] = useState<boolean>(false);
 
   // Edit Override State
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
@@ -412,60 +415,105 @@ export default function GradesTable({ groupId }: GradesTableProps) {
     });
   };
 
+  const formatFinalDisplay = (results: ReturnType<typeof calculateStudentGrades>) => {
+    const isSD = results.statusText === "Sin Derecho" || results.statusText === "SD";
+    if (isSD && showSDInFinal) return "SD";
+    return roundFinalGrades ? Math.round(results.finalGrade).toString() : results.finalGrade.toString();
+  };
+
+  const handleCopyFinalList = async () => {
+    const lines = filteredStudentRows.map(({ student, results }) => {
+      return `${student.name}\t${formatFinalDisplay(results)}`;
+    });
+    const text = `Alumno\tCalificación Final\n${lines.join("\n")}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedFinalList(true);
+      setTimeout(() => setCopiedFinalList(false), 2200);
+    } catch {
+      alert("No se pudo copiar automáticamente al portapapeles.");
+    }
+  };
+
+  const exportFinalOnlyExcel = async () => {
+    const XLSX = await import("xlsx");
+    const rows = filteredStudentRows.map(({ student, results }) => ({
+      Alumno: student.name,
+      "Calificación Final": formatFinalDisplay(results),
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 36 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, ws, "Calificación Final");
+    const safeGroupName = (group?.name || "Grupo").replace(/[\\/:*?"<>|]/g, "_");
+    XLSX.writeFile(wb, `Calificacion_Final_${safeGroupName}.xlsx`);
+  };
+
   return (
-    <div id="grades-table-root" className="bg-white rounded-xl border border-slate-100 shadow-sm p-6 max-w-5xl mx-auto">
+    <div id="grades-table-root" className="bg-white rounded-2xl border border-[#EAE4D9] shadow-sm p-4 sm:p-6 max-w-6xl mx-auto">
       {/* Header tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-800">Resultados del Grupo</h3>
-          <p className="text-sm text-slate-500">Visualiza el avance ponderado, asistencias y dashboard.</p>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="flex flex-col gap-4 border-b border-[#EAE4D9] pb-4 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-extrabold text-[#161B26]">Resultados del Grupo</h3>
+            <p className="text-xs sm:text-sm text-slate-500">Visualiza el avance ponderado, calificación final, asistencias y dashboard.</p>
+          </div>
           <button 
             onClick={exportToExcel}
-            className="flex justify-center items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold rounded-lg transition"
+            className="flex justify-center items-center gap-2 px-4 py-2 bg-[#E6F7F5] text-[#0F766E] hover:bg-[#d3f0ec] border border-[#0F766E]/15 text-xs font-bold rounded-full transition shrink-0"
           >
             <Download className="w-4 h-4" />
-            Exportar Excel
+            Exportar Excel Completo
           </button>
-          <div className="flex flex-wrap bg-slate-50 p-1 rounded-lg">
+        </div>
+
+        <div className="flex overflow-x-auto bg-[#FAF8F5] border border-[#EAE4D9] p-1 rounded-xl gap-1">
           <button
             onClick={() => setActiveTab("dashboard")}
-            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition ${
-              activeTab === "dashboard" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition shrink-0 ${
+              activeTab === "dashboard" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-white/70"
             }`}
           >
             <LayoutDashboard className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Dashboard</span>
+            <span>Dashboard</span>
           </button>
           <button
             onClick={() => setActiveTab("matrix")}
-            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition ${
-              activeTab === "matrix" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition shrink-0 ${
+              activeTab === "matrix" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-white/70"
             }`}
           >
             <ClipboardList className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Calificaciones</span>
+            <span>Calificaciones</span>
+          </button>
+          <button
+            id="subtab-calificacion-final"
+            onClick={() => setActiveTab("final")}
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition shrink-0 ${
+              activeTab === "final" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-[#8A6A2C] bg-[#F7F1E3]/70 hover:bg-[#F7F1E3]"
+            }`}
+          >
+            <Award className="w-3.5 h-3.5" />
+            <span>Calificación Final</span>
           </button>
           <button
             onClick={() => setActiveTab("activities")}
-            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition ${
-              activeTab === "activities" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition shrink-0 ${
+              activeTab === "activities" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-white/70"
             }`}
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Actividades</span>
+            <span>Actividades</span>
           </button>
           <button
             onClick={() => setActiveTab("attendance")}
-            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition ${
-              activeTab === "attendance" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition shrink-0 ${
+              activeTab === "attendance" ? "bg-[#1B3B6F] text-white shadow-xs" : "text-slate-600 hover:text-[#1B3B6F] hover:bg-white/70"
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Asistencias Detalle</span>
+            <span>Asistencias Detalle</span>
           </button>
-          </div>
         </div>
       </div>
 
@@ -527,6 +575,279 @@ export default function GradesTable({ groupId }: GradesTableProps) {
               <div className="text-3xl font-black text-rose-900">{sdCount} <span className="text-sm font-medium text-rose-600/70">/ {totalStudents}</span></div>
               <div className="text-[10px] font-semibold text-rose-600 mt-1">{totalStudents > 0 ? Math.round((sdCount / totalStudents) * 100) : 0}% del grupo</div>
             </button>
+          </div>
+
+          {/* Quick Navigation Strip from Dashboard */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#FAF8F5] border border-[#EAE4D9] rounded-xl p-4">
+            <div>
+              <div className="text-xs font-extrabold text-[#161B26]">Acceso rápido para subir calificaciones</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Toca cualquier tarjeta de arriba para filtrar por estatus o abre la lista limpia de solo Alumno y Calificación Final.
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab("final")}
+                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-[#1B3B6F] hover:bg-[#152F59] text-white text-xs font-bold rounded-full shadow-xs transition active:scale-95"
+              >
+                <Award className="w-3.5 h-3.5 text-[#D4A039]" />
+                <span>Ver Calificación Final</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilters([]);
+                  setActiveTab("matrix");
+                }}
+                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-[#161B26] border border-[#EAE4D9] text-xs font-bold rounded-full transition"
+              >
+                <ClipboardList className="w-3.5 h-3.5 text-[#1B3B6F]" />
+                <span>Tabla Completa</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: CALIFICACIÓN FINAL (SÓLO ALUMNO Y CALIFICACIÓN FINAL) */}
+      {activeTab === "final" && (
+        <div className="animate-fade-in space-y-4 max-w-3xl mx-auto">
+          {/* Compact Controls Bar */}
+          <div className="bg-[#FAF8F5] border border-[#EAE4D9] rounded-xl p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-extrabold text-[#161B26] flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-[#D4A039]" />
+                  <span>Lista Rápida de Calificación Final</span>
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Vista simplificada con solo alumno y calificación final para capturar actas sin distracciones.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyFinalList}
+                  disabled={filteredStudentRows.length === 0}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full border transition active:scale-95 disabled:opacity-50 ${
+                    copiedFinalList
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      : "bg-white hover:bg-slate-50 border-[#EAE4D9] text-[#161B26]"
+                  }`}
+                  title="Copiar lista (Alumno y Calificación) para pegar en Excel o actas"
+                >
+                  {copiedFinalList ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5 text-[#1B3B6F]" />}
+                  <span>{copiedFinalList ? "¡Copiado!" : "Copiar lista"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportFinalOnlyExcel}
+                  disabled={filteredStudentRows.length === 0}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-[#1B3B6F] hover:bg-[#152F59] text-white text-xs font-bold rounded-full shadow-xs transition active:scale-95 disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Excel solo finales</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Search + Display Toggles + Status Pills */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={matrixSearch}
+                  onChange={(e) => setMatrixSearch(e.target.value)}
+                  placeholder="Buscar alumno..."
+                  className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-[#EAE4D9] rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+                {matrixSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setMatrixSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#EAE4D9] rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={roundFinalGrades}
+                    onChange={(e) => setRoundFinalGrades(e.target.checked)}
+                    className="rounded text-[#1B3B6F] focus:ring-[#1B3B6F]"
+                  />
+                  <span>Redondear enteros</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#EAE4D9] rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showSDInFinal}
+                    onChange={(e) => setShowSDInFinal(e.target.checked)}
+                    className="rounded text-[#1B3B6F] focus:ring-[#1B3B6F]"
+                  />
+                  <span>Mostrar "SD"</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#EAE4D9]/70">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilters([])}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    statusFilters.length === 0
+                      ? "bg-[#1B3B6F] text-white border-[#1B3B6F]"
+                      : "bg-white text-slate-600 border-[#EAE4D9] hover:bg-slate-100"
+                  }`}
+                >
+                  Todos ({totalStudents})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("Aprobado")}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    statusFilters.includes("Aprobado")
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                  }`}
+                >
+                  Aprobados ({approvedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("Reprobado")}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    statusFilters.includes("Reprobado")
+                      ? "bg-rose-600 text-white border-rose-600"
+                      : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50"
+                  }`}
+                >
+                  Reprobados ({failedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter("SD")}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    statusFilters.includes("SD")
+                      ? "bg-red-700 text-white border-red-700"
+                      : "bg-white text-red-700 border-red-200 hover:bg-red-50"
+                  }`}
+                >
+                  SD ({sdCount})
+                </button>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Mostrando <strong className="text-slate-800">{filteredStudentRows.length}</strong> de{" "}
+                <strong className="text-slate-800">{totalStudents}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Ultra-clean 2-Column Table: Alumno & Calificación Final */}
+          <div className="border border-[#EAE4D9] rounded-2xl overflow-auto max-h-[70vh] shadow-xs bg-white">
+            <table className="w-full text-left border-separate border-spacing-0">
+              <thead>
+                <tr>
+                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-4 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider w-12 text-center">
+                    #
+                  </th>
+                  <th className="sticky top-0 z-20 bg-[#FAF8F5] border-b border-[#EAE4D9] px-4 py-3 text-xs font-extrabold text-[#161B26] uppercase tracking-wider">
+                    Alumno
+                  </th>
+                  <th className="sticky top-0 z-20 bg-[#F0F4FA] border-b border-[#EAE4D9] px-5 py-3 text-xs font-extrabold text-[#1B3B6F] uppercase tracking-wider text-right w-44">
+                    Calificación Final
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredStudentRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-10 text-center text-sm text-slate-400">
+                      {totalStudents === 0
+                        ? "No hay alumnos registrados en este grupo."
+                        : "No hay alumnos que coincidan con el filtro."}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStudentRows.map(({ student, results }, index) => {
+                    const isSD = results.statusText === "Sin Derecho" || results.statusText === "SD";
+                    const displayValue = formatFinalDisplay(results);
+                    const isApproved = results.statusText === "Aprobado";
+
+                    return (
+                      <tr key={`final-${student.id}`} className="hover:bg-[#FAF8F5] transition">
+                        <td className="px-4 py-3 text-xs font-mono text-slate-400 text-center border-b border-slate-100">
+                          {index + 1}
+                        </td>
+                        <td className="px-4 py-3 border-b border-slate-100">
+                          <div className="font-bold text-sm text-[#161B26] leading-snug">
+                            {student.name}
+                          </div>
+                        </td>
+                        <td
+                          className="px-5 py-3 text-right border-b border-slate-100 cursor-pointer"
+                          title="Clic para editar calificación final manualmente"
+                          onClick={() => {
+                            if (inlineEditId !== student.id) {
+                              startInlineEdit(student, results.calculatedGrade);
+                            }
+                          }}
+                        >
+                          {inlineEditId === student.id ? (
+                            <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="100"
+                                autoFocus
+                                className="w-20 p-1.5 text-center font-bold border border-[#1B3B6F] bg-white rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/30"
+                                value={inlineEditGrade}
+                                onChange={(e) => setInlineEditGrade(e.target.value)}
+                                onBlur={() => commitInlineGrade(student)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    commitInlineGrade(student);
+                                  } else if (e.key === "Escape") {
+                                    isCommittingRef.current = true;
+                                    setInlineEditId(null);
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              {savedOverrideId === student.id && (
+                                <Check className="w-4 h-4 text-emerald-500" />
+                              )}
+                              <span
+                                className={`inline-block min-w-[64px] text-center px-3 py-1 rounded-xl text-base font-extrabold tabular-nums ${
+                                  isSD && showSDInFinal
+                                    ? "bg-rose-100 text-rose-800 border border-rose-300"
+                                    : isApproved
+                                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                    : "bg-rose-50 text-rose-700 border border-rose-200"
+                                }`}
+                              >
+                                {displayValue}
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
