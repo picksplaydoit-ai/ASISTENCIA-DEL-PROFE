@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="favBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4338ca" />
-      <stop offset="100%" stop-color="#6366f1" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="url(#favBg)" />
-  <!-- Graduation cap -->
-  <path d="M32 12 L54 23 L32 34 L10 23 Z" fill="#ffffff" />
-  <path d="M18 28 L18 42 C18 48, 46 48, 46 42 L46 28 L32 35 Z" fill="#e0e7ff" />
-  <!-- Mini badge -->
-  <circle cx="48" cy="48" r="12" fill="#10b981" stroke="#ffffff" stroke-width="2.5" />
-  <path d="M43 48 L46 51 L53 44" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="32" cy="32" r="30" fill="#1B3B6F" />
+  <circle cx="32" cy="32" r="26" fill="#FAF8F5" />
+  <!-- Mini MrWHITE hat & glasses -->
+  <path d="M18 25 L21 12 C24 9, 40 9, 43 12 L46 25 Z" fill="#18202C" />
+  <rect x="19" y="21" width="26" height="3.5" fill="#D4A039" />
+  <ellipse cx="32" cy="25" rx="18" ry="3.5" fill="#0F172A" />
+  <rect x="20" y="29" width="10" height="7" rx="2" fill="none" stroke="#1E293B" stroke-width="2" />
+  <rect x="34" y="29" width="10" height="7" rx="2" fill="none" stroke="#1E293B" stroke-width="2" />
+  <line x1="30" y1="32.5" x2="34" y2="32.5" stroke="#1E293B" stroke-width="2" />
+  <path d="M24 43 Q32 48 40 43" fill="none" stroke="#5A4231" stroke-width="3.5" stroke-linecap="round" />
 </svg>
-

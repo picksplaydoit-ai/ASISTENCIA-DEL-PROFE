@@ -1,10 +1,11 @@
-// Service Worker for Seguimiento PrepMaster PWA
-const CACHE_NAME = 'prepmaster-cache-v1';
+// Service Worker for Asistencia con MrWHITE PWA
+const CACHE_NAME = 'mrwhite-cache-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/icons/mrwhite-logo.svg',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png'

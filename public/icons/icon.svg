@@ -1,46 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4338ca" />
-      <stop offset="50%" stop-color="#4f46e5" />
-      <stop offset="100%" stop-color="#6366f1" />
+    <linearGradient id="appBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#16325C" />
+      <stop offset="100%" stop-color="#1B3B6F" />
     </linearGradient>
-    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#059669" />
-    </linearGradient>
-    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#1e1b4b" flood-opacity="0.35" />
-    </filter>
+    <clipPath id="innerCircle">
+      <circle cx="256" cy="256" r="196" />
+    </clipPath>
   </defs>
 
-  <!-- App Icon Base Squircle -->
-  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <!-- Navy Squircle Base -->
+  <rect width="512" height="512" rx="112" fill="url(#appBg)" />
+  <!-- Gold Accent Ring -->
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#D4A039" stroke-width="10" />
+  <circle cx="256" cy="256" r="196" fill="#FAF8F5" />
 
-  <!-- Inner Soft Glow -->
-  <rect x="16" y="16" width="480" height="480" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="4" />
-
-  <!-- Graduation Cap & Attendance Graphic with Shadow -->
-  <g filter="url(#dropShadow)" transform="translate(64, 60)">
-    <!-- Cap Diamond (Top) -->
-    <path d="M192 48 L352 128 L192 208 L32 128 Z" fill="#ffffff" />
-    <!-- Cap Brim Ribbon Accent -->
-    <path d="M192 78 L312 138 L192 198 L72 138 Z" fill="#e0e7ff" opacity="0.4" />
-    
-    <!-- Cap Skull Base -->
-    <path d="M80 162 L80 248 C80 296, 304 296, 304 248 L304 162 L192 216 Z" fill="#e0e7ff" />
-
-    <!-- Tassel String and Pendant -->
-    <path d="M72 144 L40 216 L40 280" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="40" cy="286" r="14" fill="#fbbf24" />
-    <circle cx="192" cy="128" r="10" fill="#fbbf24" />
+  <g clip-path="url(#innerCircle)" transform="translate(0, 6)">
+    <!-- Coat -->
+    <path d="M96 460 C108 360, 170 330, 256 330 C342 330, 404 360, 416 460 Z" fill="#1E293B" />
+    <path d="M208 334 L256 388 L304 334 L286 320 L226 320 Z" fill="#FFFFFF" />
+    <path d="M246 360 L266 360 L272 415 L256 438 L240 415 Z" fill="#D4A039" />
+    <!-- Neck & Head -->
+    <rect x="226" y="286" width="60" height="58" rx="22" fill="#F1C7A2" />
+    <circle cx="164" cy="236" r="22" fill="#EBB991" />
+    <circle cx="348" cy="236" r="22" fill="#EBB991" />
+    <rect x="172" y="148" width="168" height="178" rx="80" fill="#F5CFA9" />
+    <!-- Glasses -->
+    <rect x="190" y="210" width="56" height="40" rx="11" fill="#FFFFFF" fill-opacity="0.4" stroke="#1E293B" stroke-width="8" />
+    <rect x="266" y="210" width="56" height="40" rx="11" fill="#FFFFFF" fill-opacity="0.4" stroke="#1E293B" stroke-width="8" />
+    <line x1="246" y1="228" x2="266" y2="228" stroke="#1E293B" stroke-width="8" />
+    <circle cx="218" cy="230" r="8" fill="#1E293B" />
+    <circle cx="294" cy="230" r="8" fill="#1E293B" />
+    <!-- Goatee -->
+    <path d="M216 278 Q256 262 296 278 Q290 296 256 290 Q222 296 216 278 Z" fill="#5A4231" />
+    <path d="M224 292 C224 328, 288 328, 288 292 C278 308, 234 308, 224 292 Z" fill="#5A4231" />
+    <path d="M236 288 Q256 301 276 288" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" />
+    <!-- Porkpie Hat -->
+    <path d="M164 170 L178 92 C194 74, 318 74, 334 92 L348 170 Z" fill="#18202C" />
+    <path d="M168 148 L344 148 L346 164 L166 164 Z" fill="#D4A039" />
+    <ellipse cx="256" cy="170" rx="134" ry="23" fill="#0F172A" />
   </g>
 
-  <!-- Green Attendance Check Badge -->
-  <g filter="url(#dropShadow)" transform="translate(296, 296)">
-    <circle cx="84" cy="84" r="76" fill="url(#badgeGrad)" stroke="#ffffff" stroke-width="12" />
-    <!-- Checkmark -->
-    <path d="M48 84 L74 110 L122 58" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-  </g>
+  <!-- Teal/Emerald Check Badge -->
+  <circle cx="394" cy="394" r="74" fill="#0F766E" stroke="#FAF8F5" stroke-width="14" />
+  <path d="M360 394 L384 418 L430 368" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
-

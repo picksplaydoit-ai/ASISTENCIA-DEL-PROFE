@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* MrWHITE Deep Navy Palette mapped to primary indigo tokens across the app */
+  --color-indigo-50: #f0f4fa;
+  --color-indigo-100: #dce6f4;
+  --color-indigo-200: #b9cde8;
+  --color-indigo-300: #8daed9;
+  --color-indigo-400: #5b86c4;
+  --color-indigo-500: #2d5a9b;
+  --color-indigo-600: #1b3b6f;
+  --color-indigo-700: #152f59;
+  --color-indigo-800: #102445;
+  --color-indigo-900: #0b1931;
+  --color-indigo-950: #071122;
+}
+
+body {
+  background-color: #faf8f5;
+  color: #161b26;
+  font-family: var(--font-sans);
+}

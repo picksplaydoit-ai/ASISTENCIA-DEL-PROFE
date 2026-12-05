@@ -59,15 +59,20 @@ export default function StudentPortal() {
   if (!activeStudent) {
     return (
       <div id="student-login-container" className="min-h-[70vh] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white border border-slate-100 rounded-2xl p-8 shadow-xl relative overflow-hidden">
+        <div className="w-full max-w-md bg-white border border-[#EAE4D9] rounded-2xl p-8 shadow-lg relative overflow-hidden">
           {/* Top banner visual element */}
-          <div className="absolute top-0 left-0 right-0 h-2 bg-indigo-600" />
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1B3B6F] via-[#1B3B6F] to-[#D4A039]" />
 
           <div className="flex flex-col items-center text-center mb-8">
-            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl mb-4 shadow-sm">
-              <GraduationCap className="w-8 h-8" />
-            </div>
-            <h2 className="text-xl font-extrabold text-slate-800">Portal de Consulta Alumnos</h2>
+            <img
+              src="/icons/mrwhite-logo.svg"
+              alt="Asistencia con MrWHITE"
+              className="w-16 h-16 rounded-full mb-3 shadow-sm"
+            />
+            <span className="px-2.5 py-0.5 rounded-full bg-[#F7F1E3] text-[#8A6A2C] text-[10px] font-bold uppercase tracking-wider mb-2">
+              Asistencia con MrWHITE
+            </span>
+            <h2 className="text-xl font-extrabold text-[#161B26]">Portal de Consulta Alumnos</h2>
             <p className="text-sm text-slate-400 mt-1">
               Ingresa tus credenciales para ver tus calificaciones y asistencias en tiempo real.
             </p>

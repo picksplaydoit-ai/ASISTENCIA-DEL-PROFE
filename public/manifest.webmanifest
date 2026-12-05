@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "Seguimiento PrepMaster - Asistencia y Calificaciones",
-  "short_name": "Asistencia Profe",
-  "description": "Sistema de control de asistencia escolar, registro de faltas, rúbricas de evaluación y consulta en tiempo real.",
+  "name": "Asistencia con MrWHITE",
+  "short_name": "MrWHITE",
+  "description": "Sistema de control de asistencia escolar, registro de faltas, rúbricas de evaluación y consulta en tiempo real con MrWHITE.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#4f46e5",
+  "background_color": "#FAF8F5",
+  "theme_color": "#1B3B6F",
   "lang": "es",
   "dir": "ltr",
   "categories": ["education", "productivity", "utilities"],
@@ -59,4 +59,3 @@
     }
   ]
 }
-

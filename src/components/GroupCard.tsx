@@ -21,10 +21,10 @@ export default function GroupCard({ group, students, onSelect, onDelete }: Group
   return (
     <div
       id={`group-card-${group.id}`}
-      className="group bg-white border border-slate-100 rounded-xl p-5 hover:border-indigo-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between h-44 relative overflow-hidden"
+      className="group bg-white border border-[#EAE4D9] rounded-2xl p-5 hover:border-[#1B3B6F]/50 hover:shadow-md transition cursor-pointer flex flex-col justify-between h-44 relative overflow-hidden"
     >
       {/* Visual background element */}
-      <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-50/20 rounded-bl-full -z-10 group-hover:bg-indigo-50/40 transition-colors" />
+      <div className="absolute top-0 right-0 w-24 h-24 bg-[#F7F1E3]/40 rounded-bl-full -z-10 group-hover:bg-[#F7F1E3]/80 transition-colors" />
 
       {onDelete && (
         <button 

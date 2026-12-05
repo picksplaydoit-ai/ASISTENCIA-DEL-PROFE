@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="mrwBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7F3EA" />
+      <stop offset="100%" stop-color="#E6EEF8" />
+    </linearGradient>
+    <clipPath id="circleClip">
+      <circle cx="128" cy="128" r="114" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Navy Ring -->
+  <circle cx="128" cy="128" r="122" fill="#1B3B6F" />
+  <circle cx="128" cy="128" r="114" fill="url(#mrwBg)" />
+
+  <g clip-path="url(#circleClip)">
+    <!-- Shoulders / Dark Jacket -->
+    <path d="M46 252 C52 198, 84 182, 128 182 C172 182, 204 198, 210 252 Z" fill="#1E293B" />
+    <!-- Shirt Collar -->
+    <path d="M102 184 L128 214 L154 184 L144 176 L112 176 Z" fill="#FFFFFF" />
+    <!-- Gold Tie / Accent -->
+    <path d="M123 198 L133 198 L136 228 L128 240 L120 228 Z" fill="#D4A039" />
+
+    <!-- Neck -->
+    <rect x="112" y="156" width="32" height="32" rx="12" fill="#F1C7A2" />
+
+    <!-- Ears -->
+    <circle cx="78" cy="122" r="12" fill="#EBB991" />
+    <circle cx="178" cy="122" r="12" fill="#EBB991" />
+
+    <!-- Face -->
+    <rect x="82" y="74" width="92" height="98" rx="44" fill="#F5CFA9" />
+
+    <!-- Subtle Cheek Shading -->
+    <ellipse cx="98" cy="134" rx="8" ry="4" fill="#E8A982" opacity="0.45" />
+    <ellipse cx="158" cy="134" rx="8" ry="4" fill="#E8A982" opacity="0.45" />
+
+    <!-- Eyebrows -->
+    <path d="M96 105 Q107 100 118 104" fill="none" stroke="#4B382A" stroke-width="4" stroke-linecap="round" />
+    <path d="M138 104 Q149 100 160 105" fill="none" stroke="#4B382A" stroke-width="4" stroke-linecap="round" />
+
+    <!-- Glasses Frames -->
+    <rect x="92" y="108" width="30" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.35" stroke="#1E293B" stroke-width="4.5" />
+    <rect x="134" y="108" width="30" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.35" stroke="#1E293B" stroke-width="4.5" />
+    <line x1="122" y1="118" x2="134" y2="118" stroke="#1E293B" stroke-width="4.5" />
+    <line x1="82" y1="116" x2="92" y2="116" stroke="#1E293B" stroke-width="4" />
+    <line x1="164" y1="116" x2="174" y2="116" stroke="#1E293B" stroke-width="4" />
+
+    <!-- Eyes -->
+    <circle cx="107" cy="119" r="4.2" fill="#1E293B" />
+    <circle cx="149" cy="119" r="4.2" fill="#1E293B" />
+    <circle cx="108.5" cy="117.5" r="1.4" fill="#FFFFFF" />
+    <circle cx="150.5" cy="117.5" r="1.4" fill="#FFFFFF" />
+
+    <!-- Nose -->
+    <path d="M128 122 L125 135 Q128 138 132 135" fill="none" stroke="#D39D73" stroke-width="3.2" stroke-linecap="round" />
+
+    <!-- Iconic Goatee & Mustache -->
+    <path d="M107 146 Q128 137 149 146 Q146 156 128 153 Q110 156 107 146 Z" fill="#5A4231" />
+    <path d="M111 154 C111 174, 145 174, 145 154 C140 163, 116 163, 111 154 Z" fill="#5A4231" />
+    <!-- Friendly Smile -->
+    <path d="M118 152 Q128 159 138 152" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+
+    <!-- Porkpie Hat (Heisenberg / MrWHITE signature) -->
+    <!-- Hat Crown -->
+    <path d="M78 86 L86 44 C94 34, 162 34, 170 44 L178 86 Z" fill="#18202C" />
+    <!-- Gold Hat Band -->
+    <path d="M80 74 L176 74 L177 83 L79 83 Z" fill="#D4A039" />
+    <!-- Hat Brim -->
+    <ellipse cx="128" cy="86" rx="74" ry="13" fill="#0F172A" />
+    <path d="M56 85 Q128 96 200 85" fill="none" stroke="#334155" stroke-width="2" />
+  </g>
+</svg>

@@ -64,7 +64,7 @@ export default function InstallAppModal({
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-100 relative">
         {/* Header decoration */}
-        <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 p-6 text-white text-center relative">
+        <div className="bg-gradient-to-br from-[#16325C] to-[#1B3B6F] p-6 text-white text-center relative border-b-4 border-[#D4A039]">
           <button
             onClick={onClose}
             className="absolute top-4 right-4 p-1 rounded-full bg-white/20 hover:bg-white/30 text-white transition"
@@ -72,11 +72,11 @@ export default function InstallAppModal({
           >
             <X className="w-5 h-5" />
           </button>
-          <div className="w-16 h-16 bg-white rounded-2xl shadow-lg mx-auto flex items-center justify-center p-2 mb-3">
-            <img src="/icons/icon.svg" alt="App Icon" className="w-full h-full" />
+          <div className="w-16 h-16 bg-[#FAF8F5] rounded-full shadow-lg mx-auto flex items-center justify-center p-1 mb-3 ring-2 ring-[#D4A039]">
+            <img src="/icons/mrwhite-logo.svg" alt="Asistencia con MrWHITE" className="w-full h-full rounded-full" />
           </div>
-          <h3 className="text-lg font-extrabold tracking-tight">Instalar en tu Celular</h3>
-          <p className="text-xs text-indigo-100 mt-1">
+          <h3 className="text-lg font-extrabold tracking-tight">Instalar Asistencia con MrWHITE</h3>
+          <p className="text-xs text-blue-100 mt-1">
             Úsala sin barra de navegador, con acceso directo rápido desde tu pantalla de inicio.
           </p>
         </div>
